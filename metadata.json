@@ -1,0 +1,6 @@
+{
+  "name": "Bead Wizard",
+  "description": "The ultimate bead pattern design wizard. Design custom wraps and fitted cases for popular lighters, preview real-time 3D textured simulations, configure palettes of real-world beads, and transform images into gorgeous beadwork grids.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
