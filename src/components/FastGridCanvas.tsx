@@ -165,16 +165,22 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      style={{ width: `${cssWidth}px`, height: `${cssHeight}px` }}
+      style={{
+        width: `${cssWidth}px`,
+        height: `${cssHeight}px`,
+        touchAction: brushMode === 'pan' ? 'auto' : 'none',
+      }}
       className={`rounded-xl shadow-2xl border border-white/5 select-none ${
         brushMode === 'pan' ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-crosshair'
       }`}
-      onMouseDown={(e) => {
-        if (brushMode === 'pan') return;
+      onPointerDown={(e) => {
+        if (brushMode === 'pan' || !e.isPrimary) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
         const idx = hitTest(e.clientX, e.clientY);
         if (idx !== null) onStartPaint(idx);
       }}
-      onMouseMove={(e) => {
+      onPointerMove={(e) => {
+        if (!e.isPrimary) return;
         const idx = hitTest(e.clientX, e.clientY);
         if (idx === null) {
           onHoverCell(null);
@@ -186,7 +192,13 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
         onHoverCell({ r: r + 1, c: c + 1, color: !color || color === 'rgba(255,255,255,0.05)' ? 'Empty' : color });
         if (brushMode !== 'pan') onDragPaint(idx);
       }}
-      onMouseLeave={() => onHoverCell(null)}
+      onPointerUp={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      }}
+      onPointerCancel={() => onHoverCell(null)}
+      onPointerLeave={() => onHoverCell(null)}
     />
   );
 };

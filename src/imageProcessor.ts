@@ -35,6 +35,13 @@ function preparePalette(palette: string[]): PaletteEntry[] {
   });
 }
 
+function weightedLabDistance(lab1: [number, number, number], lab2: [number, number, number]): number {
+  const dL = lab1[0] - lab2[0];
+  const da = lab1[1] - lab2[1];
+  const db = lab1[2] - lab2[2];
+  return Math.sqrt(1.25 * dL * dL + da * da + db * db);
+}
+
 function findClosestInPrepared(
   r: number,
   g: number,
@@ -42,31 +49,24 @@ function findClosestInPrepared(
   pColors: PaletteEntry[],
   engine: string
 ): PaletteEntry {
-  let cr = r;
-  let cg = g;
-  let cb = b;
-  if (engine === 'Edge Awareness') {
-    const contrast = 1.45;
-    cr = Math.max(0, Math.min(255, 128 + (r - 128) * contrast));
-    cg = Math.max(0, Math.min(255, 128 + (g - 128) * contrast));
-    cb = Math.max(0, Math.min(255, 128 + (b - 128) * contrast));
-  }
-
-  const useLab =
+  const useDeltaE2000 =
     engine === 'CIEDE2000 Perceptual (Catalog)' ||
-    engine === 'Perceptual Mapping' ||
-    engine === 'K-Means Clustering (Precise)';
-  const targetLab = useLab ? srgbToLab(cr, cg, cb) : null;
+    engine === 'K-Means Clustering (Precise)' ||
+    engine === 'Edge Awareness';
+  const useWeightedLab = engine === 'Perceptual Mapping';
+  const targetLab = useDeltaE2000 || useWeightedLab ? srgbToLab(r, g, b) : null;
 
   let best = pColors[0];
   let minDiff = Infinity;
 
   for (const p of pColors) {
     let diff: number;
-    if (targetLab) {
+    if (useDeltaE2000 && targetLab) {
       diff = deltaE2000(targetLab, p.lab);
+    } else if (useWeightedLab && targetLab) {
+      diff = weightedLabDistance(targetLab, p.lab);
     } else {
-      diff = colorDistance({ r: cr, g: cg, b: cb }, p.rgb);
+      diff = colorDistance({ r, g, b }, p.rgb);
     }
     if (diff < minDiff) {
       minDiff = diff;
@@ -86,6 +86,145 @@ export function getClosestColor(
   if (!palette.length) return 'rgba(255,255,255,0.05)';
   const pColors = preparePalette(palette);
   return findClosestInPrepared(r, g, b, pColors, engine).hex;
+}
+
+/**
+ * Real Lab-space K-Means clustering for 'K-Means Clustering (Precise)':
+ * Groups sampled cell colors into K perceptual clusters, then maps each cluster
+ * centroid to its nearest CIEDE2000 palette bead for crisp, low-noise regions.
+ */
+function quantizeWithKMeans(
+  bufR: Float32Array,
+  bufG: Float32Array,
+  bufB: Float32Array,
+  bufA: Uint8Array,
+  pColors: PaletteEntry[],
+  maxIterations = 8
+): PaletteEntry[] | null {
+  const activeIndices: number[] = [];
+  const labs: Array<[number, number, number]> = [];
+  for (let i = 0; i < bufA.length; i++) {
+    if (bufA[i] >= 10) {
+      activeIndices.push(i);
+      labs.push(srgbToLab(bufR[i], bufG[i], bufB[i]));
+    }
+  }
+  if (activeIndices.length === 0) return null;
+
+  const k = Math.min(pColors.length, Math.max(2, Math.min(16, activeIndices.length)));
+  // Deterministic evenly-spaced initialization (avoids flicker across re-runs)
+  const centroids: Array<[number, number, number]> = [];
+  for (let c = 0; c < k; c++) {
+    const sampleIdx = Math.floor((c * labs.length) / k);
+    centroids.push([...labs[sampleIdx]] as [number, number, number]);
+  }
+
+  const assignments = new Int32Array(labs.length);
+  for (let iter = 0; iter < maxIterations; iter++) {
+    let changed = false;
+    for (let i = 0; i < labs.length; i++) {
+      const lab = labs[i];
+      let bestC = 0;
+      let bestDist = Infinity;
+      for (let c = 0; c < k; c++) {
+        const cent = centroids[c];
+        const dL = lab[0] - cent[0];
+        const da = lab[1] - cent[1];
+        const db = lab[2] - cent[2];
+        const dist = dL * dL + da * da + db * db;
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestC = c;
+        }
+      }
+      if (assignments[i] !== bestC) {
+        assignments[i] = bestC;
+        changed = true;
+      }
+    }
+    if (!changed && iter > 0) break;
+
+    const sumL = new Float64Array(k);
+    const sumA = new Float64Array(k);
+    const sumB = new Float64Array(k);
+    const counts = new Int32Array(k);
+    for (let i = 0; i < labs.length; i++) {
+      const c = assignments[i];
+      sumL[c] += labs[i][0];
+      sumA[c] += labs[i][1];
+      sumB[c] += labs[i][2];
+      counts[c] += 1;
+    }
+    for (let c = 0; c < k; c++) {
+      if (counts[c] > 0) {
+        centroids[c] = [sumL[c] / counts[c], sumA[c] / counts[c], sumB[c] / counts[c]];
+      }
+    }
+  }
+
+  // Map each centroid to its nearest palette entry via CIEDE2000
+  const centroidPalette: PaletteEntry[] = centroids.map((cent) => {
+    let best = pColors[0];
+    let bestDe = Infinity;
+    for (const p of pColors) {
+      const de = deltaE2000(cent, p.lab);
+      if (de < bestDe) {
+        bestDe = de;
+        best = p;
+      }
+    }
+    return best;
+  });
+
+  const cellAssignments = new Array<PaletteEntry>(bufA.length);
+  for (let i = 0; i < activeIndices.length; i++) {
+    cellAssignments[activeIndices[i]] = centroidPalette[assignments[i]];
+  }
+  return cellAssignments;
+}
+
+/**
+ * Sobel 3x3 edge-aware local contrast boost for 'Edge Awareness':
+ * Preserves sharp foreground outlines before perceptual palette matching.
+ */
+function applySobelEdgeBoost(
+  bufR: Float32Array,
+  bufG: Float32Array,
+  bufB: Float32Array,
+  bufA: Uint8Array,
+  cols: number,
+  rows: number
+): void {
+  const lum = new Float32Array(cols * rows);
+  for (let i = 0; i < cols * rows; i++) {
+    lum[i] = 0.299 * bufR[i] + 0.587 * bufG[i] + 0.114 * bufB[i];
+  }
+  const origR = new Float32Array(bufR);
+  const origG = new Float32Array(bufG);
+  const origB = new Float32Array(bufB);
+
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c < cols - 1; c++) {
+      const idx = r * cols + c;
+      if (bufA[idx] < 10) continue;
+
+      const gx =
+        -lum[(r - 1) * cols + (c - 1)] + lum[(r - 1) * cols + (c + 1)] -
+        2 * lum[r * cols + (c - 1)] + 2 * lum[r * cols + (c + 1)] -
+        lum[(r + 1) * cols + (c - 1)] + lum[(r + 1) * cols + (c + 1)];
+      const gy =
+        -lum[(r - 1) * cols + (c - 1)] - 2 * lum[(r - 1) * cols + c] - lum[(r - 1) * cols + (c + 1)] +
+        lum[(r + 1) * cols + (c - 1)] + 2 * lum[(r + 1) * cols + c] + lum[(r + 1) * cols + (c + 1)];
+
+      const edgeStrength = Math.min(1, Math.hypot(gx, gy) / 255);
+      if (edgeStrength > 0.12) {
+        const boost = 1 + edgeStrength * 0.55;
+        bufR[idx] = Math.max(0, Math.min(255, 128 + (origR[idx] - 128) * boost));
+        bufG[idx] = Math.max(0, Math.min(255, 128 + (origG[idx] - 128) * boost));
+        bufB[idx] = Math.max(0, Math.min(255, 128 + (origB[idx] - 128) * boost));
+      }
+    }
+  }
 }
 
 /**
@@ -134,11 +273,13 @@ export function processImageToGrid(
     despeckle?: boolean;
   },
   callback: (gridData: string[]) => void
-) {
+): () => void {
+  let cancelled = false;
   const img = new Image();
   img.crossOrigin = 'Anonymous';
   img.onload = () => {
-    // Supersample at 4x physical aspect ratio so staggered half-drop beads sample their true offset centers
+    if (cancelled) return;
+    // Supersample at 4x physical aspect ratio and box-average each staggered bead cell
     const lattice =
       settings.style && settings.material
         ? getStitchLattice(settings.style, settings.material)
@@ -209,7 +350,7 @@ export function processImageToGrid(
       return;
     }
 
-    // Build floating-point RGB buffer sampled at each bead's actual physical staggered center
+    // Box-average supersampled pixels across each bead's physical staggered footprint (prevents Moiré/aliasing)
     const bufR = new Float32Array(cols * rows);
     const bufG = new Float32Array(cols * rows);
     const bufB = new Float32Array(cols * rows);
@@ -217,27 +358,59 @@ export function processImageToGrid(
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        let sx = (c + 0.5) * cellPxW;
-        let sy = (r + 0.5) * cellPxH;
+        let startX = c * cellPxW;
+        let startY = r * cellPxH;
         if (lattice.offsetAxis === 'col-half-drop' && c % 2 === 1) {
-          sy = Math.min(canvas.height - 1, sy + cellPxH * 0.5);
+          startY += Math.round(cellPxH * 0.5);
         } else if (lattice.offsetAxis === 'row-half-drop' && r % 2 === 1) {
-          sx = Math.min(canvas.width - 1, sx + cellPxW * 0.5);
+          startX += Math.round(cellPxW * 0.5);
         } else if (lattice.offsetAxis === 'helical') {
-          sx = (sx + ((r * 0.5) % 1) * cellPxW) % canvas.width;
+          startX = (startX + Math.round(((r * 0.5) % 1) * cellPxW)) % canvas.width;
         }
-        const px = Math.max(0, Math.min(canvas.width - 1, Math.floor(sx)));
-        const py = Math.max(0, Math.min(canvas.height - 1, Math.floor(sy)));
-        const offset = (py * canvas.width + px) * 4;
+
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        let sumA = 0;
+        let count = 0;
+
+        for (let dy = 0; dy < cellPxH; dy++) {
+          const py = Math.max(0, Math.min(canvas.height - 1, startY + dy));
+          for (let dx = 0; dx < cellPxW; dx++) {
+            const px = Math.max(0, Math.min(canvas.width - 1, startX + dx));
+            const offset = (py * canvas.width + px) * 4;
+            const a = imageData[offset + 3];
+            sumA += a;
+            if (a >= 10) {
+              sumR += imageData[offset];
+              sumG += imageData[offset + 1];
+              sumB += imageData[offset + 2];
+              count += 1;
+            }
+          }
+        }
+
         const idx = r * cols + c;
-        bufR[idx] = imageData[offset];
-        bufG[idx] = imageData[offset + 1];
-        bufB[idx] = imageData[offset + 2];
-        bufA[idx] = imageData[offset + 3];
+        const avgA = Math.round(sumA / (cellPxW * cellPxH));
+        bufA[idx] = avgA;
+        if (count > 0) {
+          bufR[idx] = sumR / count;
+          bufG[idx] = sumG / count;
+          bufB[idx] = sumB / count;
+        }
       }
     }
 
+    if (engine === 'Edge Awareness') {
+      applySobelEdgeBoost(bufR, bufG, bufB, bufA, cols, rows);
+    }
+
     const useDither = settings.ditherMode === 'floyd-steinberg';
+    const kmeansAssignments =
+      engine === 'K-Means Clustering (Precise)' && !useDither
+        ? quantizeWithKMeans(bufR, bufG, bufB, bufA, pColors)
+        : null;
+
     const newGrid: string[] = new Array(cols * rows).fill('rgba(255,255,255,0.05)');
 
     for (let r = 0; r < rows; r++) {
@@ -255,7 +428,7 @@ export function processImageToGrid(
         const gVal = Math.max(0, Math.min(255, bufG[idx]));
         const bVal = Math.max(0, Math.min(255, bufB[idx]));
 
-        const match = findClosestInPrepared(rVal, gVal, bVal, pColors, engine);
+        const match = kmeansAssignments?.[idx] ?? findClosestInPrepared(rVal, gVal, bVal, pColors, engine);
         newGrid[idx] = match.hex;
 
         if (useDither) {
@@ -281,11 +454,12 @@ export function processImageToGrid(
       }
     }
 
+    if (cancelled) return;
     callback(settings.despeckle ? despeckleGrid(newGrid, cols, rows) : newGrid);
   };
-
-  img.onerror = () => {
-    callback(Array(cols * rows).fill('rgba(255,255,255,0.05)'));
-  };
   img.src = imgSrc;
+
+  return () => {
+    cancelled = true;
+  };
 }

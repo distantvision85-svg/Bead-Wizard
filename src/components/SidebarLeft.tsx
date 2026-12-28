@@ -1,3 +1,4 @@
+import { getStitchLattice } from '../utils/wrappingEngine';
 import { OFFLINE_SAMPLE_IMAGE } from '../utils/sampleImage';
 import React, { useState } from 'react';
 import { AppState, BeadingStyle, LogicEngine } from '../types';
@@ -43,6 +44,25 @@ interface SidebarLeftProps {
   state: AppState;
   setState: React.Dispatch<React.SetStateAction<AppState>>;
   pushToUndo?: (snapshot: string[]) => void;
+}
+
+function resizeGridPreservingBeads(
+  oldGrid: string[],
+  oldCols: number,
+  oldRows: number,
+  newCols: number,
+  newRows: number
+): string[] {
+  const next = Array(newCols * newRows).fill('rgba(255,255,255,0.05)');
+  const copyRows = Math.min(oldRows, newRows);
+  const copyCols = Math.min(oldCols, newCols);
+  for (let r = 0; r < copyRows; r++) {
+    for (let c = 0; c < copyCols; c++) {
+      const val = oldGrid[r * oldCols + c];
+      if (val) next[r * newCols + c] = val;
+    }
+  }
+  return next;
 }
 
 export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushToUndo }) => {
@@ -93,7 +113,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       
       // If switching to physical specs, trigger initial math calculations
       if (mode === 'dimensions') {
-        const isTubular = s.style.includes('Crochet') || s.style.includes('Tube');
+        const lattice = getStitchLattice(s.style, s.material);
+        const isTubular = lattice.isTubular;
         if (isTubular) {
           // Calculate cols based on diameter config
           let calcCols = s.cols;
@@ -465,11 +486,11 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   
                   let targetStyle = state.style;
                   if (preset.type === 'cylinder') {
-                    if (!state.style.includes('Crochet') && !state.style.includes('Tube')) {
+                    if (!getStitchLattice(state.style, state.material).isTubular) {
                       targetStyle = 'Crochet Tube (6-around)';
                     }
                   } else {
-                    if (state.style.includes('Crochet') || state.style.includes('Tube')) {
+                    if (getStitchLattice(state.style, state.material).isTubular) {
                       targetStyle = 'Peyote Stitch (Flat)';
                     }
                   }
@@ -489,7 +510,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     let nextCols = s.cols;
                     let nextRows = s.rows;
                     
-                    if (targetStyle.includes('Crochet') || targetStyle.includes('Tube')) {
+                    if (getStitchLattice(targetStyle, s.material).isTubular) {
                       const circ = Math.PI * preset.diameter;
                       nextCols = Math.max(5, Math.min(100, Math.round(circ / specBead)));
                       nextRows = Math.max(5, Math.min(100, Math.round(preset.height / specBead)));
@@ -582,7 +603,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       value={state.cols}
                       onChange={(e) => {
                         const val = Math.max(5, Math.min(100, parseInt(e.target.value) || 5));
-                        setState(s => ({ ...s, cols: val, gridData: s.sourceImage ? s.gridData : Array(val * s.rows).fill('rgba(255,255,255,0.05)') }));
+                        setState(s => ({ ...s, cols: val, gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, val, s.rows) }));
                       }}
                       className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
                     />
@@ -595,7 +616,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       value={state.rows}
                       onChange={(e) => {
                         const val = Math.max(5, Math.min(100, parseInt(e.target.value) || 5));
-                        setState(s => ({ ...s, rows: val, gridData: s.sourceImage ? s.gridData : Array(s.cols * val).fill('rgba(255,255,255,0.05)') }));
+                        setState(s => ({ ...s, rows: val, gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, s.cols, val) }));
                       }}
                       className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
                     />
@@ -616,7 +637,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                         ...s,
                         cols: c,
                         rows: r,
-                        gridData: s.sourceImage ? s.gridData : Array(c * r).fill('rgba(255,255,255,0.05)')
+                        gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, c, r)
                       }));
                     }}
                   >
@@ -965,16 +986,20 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                               let calcCols = s.cols;
                               if (tubularTargetType === 'outer') {
                                 const circ = Math.PI * tubularTargetDiameter;
-                                calcCols = Math.max(5, Math.min(100, Math.round(circ / newSpacing)));
+                                const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
                               } else {
                                 const circ = Math.PI * (tubularTargetDiameter + newSpacing);
-                                calcCols = Math.max(5, Math.min(100, Math.round(circ / newSpacing)));
+                                const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
                               }
-                              const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / newSpacing)));
+                              const effRowStep = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                              const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / effRowStep)));
                               return { ...nextState, cols: calcCols, rows: calcRows };
                             } else {
-                              const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / newSpacing)));
-                              const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / newSpacing)));
+                              const effFlat = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                              const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / effFlat)));
+                              const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / effFlat)));
                               return { ...nextState, cols: calcCols, rows: calcRows };
                             }
                           }
@@ -1015,16 +1040,20 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                           let calcCols = s.cols;
                           if (tubularTargetType === 'outer') {
                             const circ = Math.PI * tubularTargetDiameter;
-                            calcCols = Math.max(5, Math.min(100, Math.round(circ / newSpacing)));
+                            const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
                           } else {
                             const circ = Math.PI * (tubularTargetDiameter + newSpacing);
-                            calcCols = Math.max(5, Math.min(100, Math.round(circ / newSpacing)));
+                            const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
                           }
-                          const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / newSpacing)));
+                          const effRowStep = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                              const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / effRowStep)));
                           return { ...nextState, cols: calcCols, rows: calcRows };
                         } else {
-                          const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / newSpacing)));
-                          const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / newSpacing)));
+                          const effFlat = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
+                          const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / effFlat)));
+                          const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / effFlat)));
                           return { ...nextState, cols: calcCols, rows: calcRows };
                         }
                       }

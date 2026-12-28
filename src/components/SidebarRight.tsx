@@ -67,9 +67,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
                   return {
                     ...s,
                     material: selectedMaterial,
-                    spacing: spec.size,
-                    cols: spec.defaultCols,
-                    rows: spec.defaultRows
+                    spacing: spec.size
                   };
                 }
                 return { ...s, material: selectedMaterial };

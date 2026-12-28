@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppScreen } from '../types';
-import { LayoutGrid, PenTool, PlusCircle, Library, Headphones, BookOpen } from 'lucide-react';
+import { LayoutGrid, PenTool, PlusCircle, Sliders, Library, Headphones, BookOpen } from 'lucide-react';
 
 interface MobileNavBarProps {
   currScreen: AppScreen;
@@ -11,6 +11,7 @@ const MOBILE_NAV_ITEMS: Array<{ id: AppScreen; label: string; icon: React.Compon
   { id: 'dashboard', label: 'Home', icon: LayoutGrid },
   { id: 'editor', label: 'Editor', icon: PenTool },
   { id: 'create', label: 'New', icon: PlusCircle },
+  { id: 'develop', label: 'Lab', icon: Sliders },
   { id: 'library', label: 'Catalog', icon: Library },
   { id: 'make', label: 'Make', icon: Headphones },
   { id: 'handbook', label: 'Guide', icon: BookOpen },

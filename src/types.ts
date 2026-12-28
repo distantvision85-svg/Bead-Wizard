@@ -129,6 +129,7 @@ export interface AppState {
   // 3D Simulation & Wrapping Mode
   viewMode?: '2d' | '3d';
   simulationGeometry?: SimulationGeometryMode;
+  projectName?: string;
   targetFormLabel?: string;
   closureInstructions?: string[];
   // Global Settings and Unit System

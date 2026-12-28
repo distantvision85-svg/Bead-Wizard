@@ -17,6 +17,7 @@ import {
   CatalogBead,
 } from '../src/data/beadCatalog';
 import { stampTextOntoGrid, shiftGridWrap } from '../src/utils/pixelFont';
+import { getClosestColor } from '../src/imageProcessor';
 
 test('indexToSymbol generates unique colorblind-safe symbols beyond Z', () => {
   assert.equal(indexToSymbol(0), 'A');
@@ -152,4 +153,59 @@ test('pixelFont stampTextOntoGrid stamps glyphs and shiftGridWrap is lossless', 
   const shiftedRight = shiftGridWrap(stamped, 20, 10, 3, -2);
   const restored = shiftGridWrap(shiftedRight, 20, 10, -3, 2);
   assert.deepEqual(restored, stamped, 'Wrap-around shift and inverse shift must be lossless');
+});
+
+test('Tubular Peyote word chart never reverses rounds and 1-row Peyote emits 1 line', () => {
+  const flatOneRow = generateCraftWordChart(
+    ['#ef4444', '#3b82f6', '#22c55e', '#facc15'],
+    4,
+    1,
+    'Peyote Stitch (Flat)',
+    'Miyuki Delica 11/0'
+  );
+  assert.equal(flatOneRow.lines.length, 1);
+
+  const grid = [
+    '#ef4444', '#3b82f6',
+    '#ef4444', '#3b82f6',
+    '#ef4444', '#3b82f6',
+    '#ef4444', '#3b82f6',
+  ];
+  const tubular = generateCraftWordChart(grid, 2, 4, 'Tubular Peyote (Even-Count)', 'Miyuki Delica 11/0');
+  // Row 3 (index 2) and Row 4 (index 3) must both stay in forward order (1A, 1B) in tubular mode
+  assert.ok(tubular.lines[1].includes('↻') && tubular.lines[1].endsWith('1A, 1B'));
+  assert.ok(tubular.lines[2].includes('↻') && tubular.lines[2].endsWith('1A, 1B'));
+});
+
+test('shiftGridWrap handles negative offsets exceeding grid dimensions', () => {
+  const grid = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const shifted = shiftGridWrap(grid, 3, 2, -10, -7);
+  assert.equal(shifted.length, 6);
+  assert.ok(shifted.every((cell) => cell !== undefined && cell !== 'rgba(255,255,255,0.05)'));
+  const restored = shiftGridWrap(shifted, 3, 2, 10, 7);
+  assert.deepEqual(restored, grid);
+});
+
+test('exportPatternToSvg supports Herringbone tilt, RAW orientation, and sanitizes colors', () => {
+  const hbSvg = exportPatternToSvg(['#ef4444', '#3b82f6'], 2, 1, 'Herringbone', 'Miyuki Delica 11/0');
+  assert.ok(hbSvg.includes('rotate(-14'), 'Herringbone SVG should tilt paired columns');
+
+  const rawSvg = exportPatternToSvg(['#ef4444', '#3b82f6'], 2, 1, 'Right-Angle Weave (RAW)', 'Miyuki Delica 11/0');
+  assert.ok(rawSvg.includes('<rect '), 'RAW SVG should emit valid bead rectangles');
+
+  const unsafeSvg = exportPatternToSvg(['" onload="alert(1)'], 1, 1, 'Loom Weaving', 'Miyuki Delica 11/0');
+  assert.ok(!unsafeSvg.includes('onload'), 'SVG color sanitization must reject attribute injection');
+});
+
+test('getClosestColor maps exact palette entries across all quantization engines', () => {
+  const palette = ['#ef4444', '#3b82f6', '#22c55e'];
+  for (const engine of [
+    'CIEDE2000 Perceptual (Catalog)',
+    'Perceptual Mapping',
+    'K-Means Clustering (Precise)',
+    'Edge Awareness',
+    'Standard Euclidean',
+  ]) {
+    assert.equal(getClosestColor(239, 68, 68, palette, engine), '#ef4444');
+  }
 });

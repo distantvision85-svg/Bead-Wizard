@@ -150,6 +150,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       const nextPalette = s.palette.filter(c => c !== colorToRemove);
       return {
         ...s,
+        sourceImage: null,
         palette: nextPalette,
         activeColor: s.activeColor === colorToRemove ? nextPalette[0] : s.activeColor,
       };
@@ -196,11 +197,13 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
     window.addEventListener('mouseup', handleMouseUpGlobal);
     window.addEventListener('touchend', handleMouseUpGlobal);
+    window.addEventListener('pointerup', handleMouseUpGlobal);
     window.addEventListener('touchcancel', handleMouseUpGlobal);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('mouseup', handleMouseUpGlobal);
       window.removeEventListener('touchend', handleMouseUpGlobal);
+      window.removeEventListener('pointerup', handleMouseUpGlobal);
       window.removeEventListener('touchcancel', handleMouseUpGlobal);
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -288,7 +291,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       if (targetColor !== nextColor) {
         setState(s => {
           const newGrid = s.gridData.map(c => c === targetColor ? nextColor : c);
-          return { ...s, gridData: newGrid };
+          return { ...s, sourceImage: null, gridData: newGrid };
         });
       }
     } else {
@@ -381,8 +384,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
   // Sizing parameters derived from physical bead × stitch lattice engine
   const lattice = getStitchLattice(state.style, state.material);
-  const isHalfDropRow = lattice.offsetAxis === 'col-half-drop' || lattice.offsetAxis === 'helical';
-  const isHalfDropCol = lattice.offsetAxis === 'row-half-drop';
+  const isHalfDropRow = lattice.offsetAxis === 'row-half-drop' || lattice.offsetAxis === 'helical';
+  const isHalfDropCol = lattice.offsetAxis === 'col-half-drop';
 
   const baseBeadSize = 21; // base pixel size
   const clampedAspect = Math.max(0.55, Math.min(1.85, lattice.aspectRatio));
@@ -675,22 +678,6 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           {/* Main centering flex wrapper inside scroll boundaries */}
           <div className="min-w-full min-h-full w-max h-max flex p-8 relative shrink-0">
             
-            {/* Background trace layer wrapper matching exact scroll placement */}
-            {state.sourceImage && (
-              <div 
-                className="absolute inset-0 pointer-events-none transition-all duration-150"
-                style={{ 
-                  backgroundImage: `url('${state.sourceImage}')`, 
-                  backgroundSize: state.fitMode === 'stretch' ? '100% 100%' : (state.fitMode || 'cover'),
-                  backgroundPosition: 'center',
-                  backgroundRepeat: 'no-repeat',
-                  opacity: state.overlayOpacity / 100,
-                  filter: `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturation}%)`,
-                  transform: `scale(${state.zoom * gridZoom}) translate(${state.panX}%, ${state.panY}%) rotate(${state.rotation}deg)`
-                }}
-              />
-            )}
-            
             {/* Grid + Optional Row/Column Index Rulers */}
             <div className="m-auto flex flex-col items-start">
               {showRulers && (
@@ -734,6 +721,22 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 )}
 
             {/* High-DPI Canvas fast-path for >2,500 beads; DOM grid for <=2,500 beads */}
+            <div className="relative overflow-hidden rounded-xl">
+              {state.sourceImage && (
+                <div
+                  className="absolute inset-0 pointer-events-none transition-all duration-150 z-0"
+                  style={{
+                    backgroundImage: `url('${state.sourceImage}')`,
+                    backgroundSize: state.fitMode === 'stretch' ? '100% 100%' : (state.fitMode || 'cover'),
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'no-repeat',
+                    opacity: state.overlayOpacity / 100,
+                    filter: `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturation}%)`,
+                    transform: `scale(${state.zoom}) translate(${state.panX}%, ${state.panY}%) rotate(${state.rotation}deg)`
+                  }}
+                />
+              )}
+              <div className="relative z-10">
             {state.cols * state.rows > 2500 ? (
               <FastGridCanvas
                 cols={state.cols}
@@ -846,6 +849,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               })}
             </div>
             )}
+              </div>
+            </div>
               </div>
             </div>
           </div>

@@ -1,8 +1,11 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')) as { version: string };
 
 export default defineConfig(() => {
   return {
@@ -11,20 +14,18 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: ['icon.svg', 'data/bead-catalog.json'],
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webmanifest}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.pathname.endsWith('bead-catalog.json'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'bead-wizard-catalog-v1.3.0',
+                cacheName: `bead-wizard-catalog-v${pkg.version}`,
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 90,

@@ -135,3 +135,24 @@ input[type=range]::-webkit-slider-runnable-track {
   border-radius: 2px;
   border: 1px solid var(--glass-border);
 }
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    display: block !important;
+  }
+
+  .print-sheet-overlay {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+}

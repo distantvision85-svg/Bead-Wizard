@@ -1,9 +1,8 @@
 /**
  * Zero-dependency IndexedDB persistence layer for Bead-Wizard offline storage.
  * Stores:
- *  - draft: active AppState (replaces 5MB localStorage ceiling)
+ *  - kv: active AppState draft, cached bead catalog, Make Mode progress
  *  - projects: multi-project library with full grid & metadata
- *  - catalog: cached columnar bead catalog bundle + schemaVersion
  *  - stash: user's owned bead inventory (SKU id -> grams/tubes)
  */
 
@@ -29,9 +28,14 @@ export interface StashEntry {
   updatedAt: number;
 }
 
+let dbPromise: Promise<IDBDatabase> | null = null;
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
+      dbPromise = null;
       reject(new Error('IndexedDB unavailable'));
       return;
     }
@@ -49,9 +53,28 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore('stash', { keyPath: 'skuId' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error || new Error('Failed to open IndexedDB'));
+    };
+    req.onblocked = () => {
+      dbPromise = null;
+      reject(new Error('IndexedDB open blocked'));
+    };
   });
+
+  return dbPromise;
 }
 
 export async function idbGet<T = unknown>(key: string): Promise<T | null> {
@@ -79,6 +102,34 @@ export async function idbSet(key: string, value: unknown): Promise<boolean> {
     });
   } catch {
     return false;
+  }
+}
+
+export async function idbDelete(key: string): Promise<boolean> {
+  try {
+    const db = await openDb();
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function idbKeys(): Promise<string[]> {
+  try {
+    const db = await openDb();
+    return await new Promise<string[]>((resolve, reject) => {
+      const tx = db.transaction('kv', 'readonly');
+      const req = tx.objectStore('kv').getAllKeys();
+      req.onsuccess = () => resolve(((req.result as IDBValidKey[]) || []).map(String));
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return [];
   }
 }
 

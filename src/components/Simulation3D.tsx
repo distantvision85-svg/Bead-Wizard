@@ -49,6 +49,13 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
   const [scaleFactor, setScaleFactor] = useState<number>(1.2);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
+  const scheduleRenderRef = useRef<() => void>(() => {});
+
+  const handleSelectGeometry = (mode: SimulationGeometryMode) => {
+    setGeometry(mode);
+    setState(s => ({ ...s, simulationGeometry: mode }));
+  };
+
   // Sync geometry mode when ProjectCreator or wrapping pipeline sets simulationGeometry
   useEffect(() => {
     if (state.simulationGeometry) {
@@ -68,6 +75,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
     previousCoords.current = { x: clientX, y: clientY };
+    scheduleRenderRef.current();
   };
 
   // Handle Drag Move
@@ -100,17 +108,22 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let animationFrameId: number | null = null;
+    let disposed = false;
 
     const render = () => {
-      // 1. Setup high-DPI resolution rendering
-      const dpr = window.devicePixelRatio || 1;
+      animationFrameId = null;
+      if (disposed) return;
+      // 1. Setup high-DPI resolution rendering (integer-rounded to avoid fractional-DPR reallocations)
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const rect = canvas.getBoundingClientRect();
-      if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
-        ctx.scale(dpr, dpr);
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const screenW = rect.width;
       const screenH = rect.height;
@@ -181,21 +194,19 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
 
           if (geometry === 'Cylinder') {
             // Mapping onto a complete 3D Cylinder tube
-            // theta completes full circles
-            const theta = (c / cols) * Math.PI * 2;
+            const baseTheta = (c / cols) * Math.PI * 2;
+            let theta = baseTheta;
+            y = (r - rows / 2) * spacingVal;
+            if (isPeyote) {
+              // Consistent col-half-drop stagger matching Stadium & Ring
+              if (c % 2 === 1) y += spacingVal * 0.5;
+            } else if (isCrochet || isBrick) {
+              // Row-shifted stagger around circumference
+              const rowShift = r % 2 === 1 ? spacingVal * 0.5 : 0;
+              theta = baseTheta + (rowShift / (wrapRadius * 2 * Math.PI)) * Math.PI * 2;
+            }
             x = wrapRadius * Math.sin(theta);
             z = wrapRadius * Math.cos(theta);
-            
-            // vertical offset with half offset
-            y = (r - rows / 2) * spacingVal;
-            if (isPeyote || isCrochet) {
-              const thetaShift = (offsetShift / (wrapRadius * 2 * Math.PI)) * Math.PI * 2;
-              const thetaAdjusted = theta + thetaShift;
-              x = wrapRadius * Math.sin(thetaAdjusted);
-              z = wrapRadius * Math.cos(thetaAdjusted);
-            } else if (isBrick) {
-              y += offsetShift;
-            }
 
             // Normals project outward from cylinder axis
             nx = Math.sin(theta);
@@ -406,47 +417,10 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           return;
         }
 
-        // Process color hex
-        ctx.beginPath();
-
-        // Check geometries to render beautifully
-        if (isBugle) {
-          // Elongated capsules representing bugles
-          const bW = screenBeadRadius * 0.9;
-          const bH = screenBeadRadius * 2.5;
-          ctx.translate(px, py);
-          ctx.rotate(-currentAngleY * 0.4); // tilt alignment
-          ctx.roundRect(-bW / 2, -bH / 2, bW, bH, bW / 2);
-        } else if (isTila) {
-          // Square tiles
-          const bSize = screenBeadRadius * 2.1;
-          ctx.translate(px, py);
-          ctx.roundRect(-bSize / 2, -bSize / 2, bSize, bSize, 2);
-        } else if (isCylinder) {
-          // Cylinder blocks (Delicas)
-          const bW = screenBeadRadius * 1.95;
-          const bH = screenBeadRadius * 1.6;
-          ctx.translate(px, py);
-          ctx.roundRect(-bW / 2, -bH / 2, bW, bH, 1.5);
-        } else {
-          // Precise spheres (Miyuki round seed, Preciosa seed beads)
-          ctx.arc(px, py, screenBeadRadius, 0, Math.PI * 2);
-        }
-
-        // Generate glowing radial lighting gradient
-        const radGrad = ctx.createRadialGradient(
-          isCylinder || isBugle || isTila ? px - screenBeadRadius * 0.25 : px - screenBeadRadius * 0.35,
-          isCylinder || isBugle || isTila ? py - screenBeadRadius * 0.25 : py - screenBeadRadius * 0.35,
-          screenBeadRadius * 0.05,
-          px, py,
-          screenBeadRadius
-        );
-
-        // Compute diffuse shade blends
-        // Reconstruct base color from rgba or hex
-        let rgbMatch = bead.color.match(/\d+/g);
+        // Compute diffuse shade blends from hex or rgba
+        const rgbMatch = bead.color.match(/\d+/g);
         let r_val = 140, g_val = 145, b_val = 210, a_val = 1.0;
-        
+
         if (bead.color.startsWith('#')) {
           const hexClean = bead.color.replace('#', '');
           const bigint = parseInt(hexClean, 16);
@@ -460,17 +434,14 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           if (rgbMatch[3]) a_val = parseFloat(rgbMatch[3]) || 1.0;
         }
 
-        // Apply diffuse lighting on original colors
         const rs = Math.round(r_val * (0.3 + diffuse * 0.7));
         const gs = Math.round(g_val * (0.3 + diffuse * 0.7));
         const bs = Math.round(b_val * (0.3 + diffuse * 0.7));
 
-        // Shadows at boundaries
         const r_shd = Math.round(rs * 0.55);
         const g_shd = Math.round(gs * 0.55);
         const b_shd = Math.round(bs * 0.55);
 
-        // Highlight at specular peaks
         const r_lit = Math.min(255, Math.round(rs + (255 - rs) * specPower));
         const g_lit = Math.min(255, Math.round(gs + (255 - gs) * specPower));
         const b_lit = Math.min(255, Math.round(bs + (255 - bs) * specPower));
@@ -479,39 +450,24 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         const highlightShade = `rgba(${r_lit}, ${g_lit}, ${b_lit}, ${a_val})`;
         const darkShadow = `rgba(${r_shd}, ${g_shd}, ${b_shd}, ${a_val})`;
 
-        radGrad.addColorStop(0, highlightShade);
-        radGrad.addColorStop(0.32, baseShade);
-        radGrad.addColorStop(1, darkShadow);
-
-        ctx.fillStyle = radGrad;
-        
-        // Solid fill
+        // Single-pass geometry + gradient draw (no redundant path/gradient allocations)
         if (isCylinder || isBugle || isTila) {
-          // We shifted coordinate translation, draw at origin coordinates
-          ctx.restore();
-          ctx.save();
-          
+          ctx.translate(px, py);
+          ctx.beginPath();
           if (isBugle) {
             const bW = screenBeadRadius * 0.9;
             const bH = screenBeadRadius * 2.5;
-            ctx.translate(px, py);
             ctx.rotate(-currentAngleY * 0.4);
-            ctx.beginPath();
             ctx.roundRect(-bW / 2, -bH / 2, bW, bH, bW / 2);
           } else if (isTila) {
             const bSize = screenBeadRadius * 2.1;
-            ctx.translate(px, py);
-            ctx.beginPath();
             ctx.roundRect(-bSize / 2, -bSize / 2, bSize, bSize, 2);
           } else {
-            // cylindrical block delica
             const bW = screenBeadRadius * 1.95;
             const bH = screenBeadRadius * 1.6;
-            ctx.translate(px, py);
-            ctx.beginPath();
             ctx.roundRect(-bW / 2, -bH / 2, bW, bH, 1.5);
           }
-          
+
           const flatGrad = ctx.createRadialGradient(
             -screenBeadRadius * 0.15,
             -screenBeadRadius * 0.15,
@@ -522,29 +478,36 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           flatGrad.addColorStop(0, highlightShade);
           flatGrad.addColorStop(0.3, baseShade);
           flatGrad.addColorStop(1, darkShadow);
-          
+
           ctx.fillStyle = flatGrad;
           ctx.fill();
-          
-          // Outer glass cylinder bead borders
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
           ctx.lineWidth = 0.55;
           ctx.stroke();
-
         } else {
           // Standard seed sphere
+          ctx.beginPath();
+          ctx.arc(px, py, screenBeadRadius, 0, Math.PI * 2);
+          const radGrad = ctx.createRadialGradient(
+            px - screenBeadRadius * 0.35,
+            py - screenBeadRadius * 0.35,
+            screenBeadRadius * 0.05,
+            px, py,
+            screenBeadRadius
+          );
+          radGrad.addColorStop(0, highlightShade);
+          radGrad.addColorStop(0.32, baseShade);
+          radGrad.addColorStop(1, darkShadow);
+          ctx.fillStyle = radGrad;
           ctx.fill();
-          
-          // Draw seed bead center hole ring for professional artisan detail!
-          const holeRadius = screenBeadRadius * 0.32 * (cameraDistance / (cameraDistance - bead.rotatedZ));
+
+          // Center hole proportional to already-projected screenBeadRadius (no double perspective scaling)
+          const holeRadius = Math.max(0.8, screenBeadRadius * 0.32);
           ctx.beginPath();
           ctx.arc(px, py, holeRadius, 0, Math.PI * 2);
-          
-          // Shading inside the hole
-          const holeGrad = ctx.createRadialGradient(px, py, 1, px, py, holeRadius);
+          const holeGrad = ctx.createRadialGradient(px, py, Math.min(1, holeRadius * 0.2), px, py, holeRadius);
           holeGrad.addColorStop(0, '#0a0a0f');
-          holeGrad.addColorStop(1, `rgba(${Math.round(rs*0.8)}, ${Math.round(gs*0.8)}, ${Math.round(bs*0.8)}, 0.95)`);
-          
+          holeGrad.addColorStop(1, `rgba(${Math.round(rs * 0.8)}, ${Math.round(gs * 0.8)}, ${Math.round(bs * 0.8)}, 0.95)`);
           ctx.fillStyle = holeGrad;
           ctx.fill();
           ctx.strokeStyle = 'rgba(255,255,255,0.08)';
@@ -555,13 +518,29 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         ctx.restore();
       });
 
-      animationFrameId = requestAnimationFrame(render);
+      if (isOrbiting) {
+        animationFrameId = requestAnimationFrame(render);
+      }
     };
+
+    const scheduleRender = () => {
+      if (!disposed && animationFrameId === null) {
+        animationFrameId = requestAnimationFrame(render);
+      }
+    };
+    scheduleRenderRef.current = scheduleRender;
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleRender) : null;
+    resizeObserver?.observe(canvas);
 
     render();
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      disposed = true;
+      resizeObserver?.disconnect();
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
     };
   }, [state.cols, state.rows, state.gridData, state.spacing, state.material, state.style, isOrbiting, geometry, beadGloss, cameraDistance, scaleFactor]);
 

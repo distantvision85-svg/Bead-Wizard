@@ -26,6 +26,10 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
 
   const spec = BEAD_SPECS[state.material] || BEAD_SPECS['Miyuki Delica 11/0'];
   const totalBeads = wordChart.legend.reduce((acc, item) => acc + item.count, 0);
+  const patternSvgDataUrl = useMemo(() => {
+    const svg = exportPatternToSvg(state.gridData, state.cols, state.rows, state.style, state.material);
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }, [state.gridData, state.cols, state.rows, state.style, state.material]);
 
   const legendWithSkus = useMemo(() => {
     return wordChart.legend.map((entry) => {
@@ -100,7 +104,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Pattern Export and Print Sheet" className="fixed inset-0 z-[1000] bg-white overflow-auto text-black p-6 sm:p-8 font-sans">
+    <div role="dialog" aria-modal="true" aria-label="Pattern Export and Print Sheet" className="print-sheet-overlay fixed inset-0 z-[1000] bg-white overflow-auto text-black p-6 sm:p-8 font-sans">
       <div className="max-w-[860px] mx-auto print:w-full print:max-w-none">
         {/* Print & Export Toolbar */}
         <div className="flex flex-wrap justify-between items-center gap-3 mb-8 border-b pb-4 print:hidden">
@@ -150,6 +154,20 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
           <p className="text-xs text-gray-600 font-mono">
             Grid: {state.cols} × {state.rows} | Total Active Beads: {totalBeads.toLocaleString()}
           </p>
+        </div>
+
+        {/* Visual Bead Grid Chart */}
+        <div className="mb-8 page-break-inside-avoid">
+          <h2 className="text-sm font-bold border-b border-gray-300 pb-1 mb-3 uppercase tracking-wider">
+            Visual Pattern Chart ({state.cols} × {state.rows})
+          </h2>
+          <div className="border border-gray-300 rounded-lg p-3 bg-slate-950 flex justify-center">
+            <img
+              src={patternSvgDataUrl}
+              alt={`${state.style} bead pattern chart (${state.cols} by ${state.rows})`}
+              className="max-w-full max-h-[420px] h-auto object-contain"
+            />
+          </div>
         </div>
 
         {/* Bill of Materials with CIEDE2000 SKU Match & +10% Spare */}

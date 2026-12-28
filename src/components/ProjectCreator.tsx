@@ -146,18 +146,20 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
     if (formTab === 'bezel') {
       return calculateCabochonBezel({ diameterMm: cabDiameterMm, material });
     }
-    const spec = BEAD_SPECS[material];
+    const spec = BEAD_SPECS[material] || BEAD_SPECS['Miyuki Delica 11/0'];
+    const safeCols = Math.max(4, Math.min(200, Number.isFinite(customCols) ? Math.round(customCols) : 30));
+    const safeRows = Math.max(4, Math.min(200, Number.isFinite(customRows) ? Math.round(customRows) : 20));
     return {
       formId: 'custom-flat',
       label: 'Custom Flat Grid',
-      cols: customCols,
-      rows: customRows,
-      physicalWidthMm: parseFloat((customCols * spec.heightMm).toFixed(1)),
-      physicalHeightMm: parseFloat((customRows * spec.widthMm).toFixed(1)),
+      cols: safeCols,
+      rows: safeRows,
+      physicalWidthMm: parseFloat((safeCols * spec.heightMm).toFixed(1)),
+      physicalHeightMm: parseFloat((safeRows * spec.widthMm).toFixed(1)),
       innerPerimeterMm: 0,
       neutralPerimeterMm: 0,
       seamStatus: 'flat-open',
-      seamNote: `Custom ${customCols} × ${customRows} flat pattern in ${material}.`,
+      seamNote: `Custom ${safeCols} × ${safeRows} flat pattern in ${material}.`,
       closureInstructions: [],
       recommended3DGeometry: 'Flat Roll',
     };

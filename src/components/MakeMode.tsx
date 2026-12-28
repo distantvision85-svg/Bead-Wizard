@@ -42,9 +42,14 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
     return map;
   }, [chart.legend]);
 
-  // Parse each word-chart line into individual color-run chips so the user can tap bead-run by bead-run
+  // Parse each actionable word-chart line into individual color-run chips
   const parsedRows = useMemo(() => {
-    return chart.lines.map((line) => {
+    const actionableLines =
+      chart.mode === 'crochet' && chart.lines.length > 2
+        ? chart.lines.slice(2).map((line) => (line.includes(':') ? line : `Stringing Sequence: ${line}`))
+        : chart.lines;
+
+    return actionableLines.map((line) => {
       const colonIdx = line.indexOf(':');
       const header = colonIdx >= 0 ? line.slice(0, colonIdx).trim() : line;
       const body = colonIdx >= 0 ? line.slice(colonIdx + 1).trim() : '';
@@ -67,9 +72,23 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
       }
       return { header, body, runs, fullLine: line };
     });
-  }, [chart.lines, symbolToColor]);
+  }, [chart.lines, chart.mode, symbolToColor]);
 
-  const progressKey = `make-progress-${state.style}-${state.cols}x${state.rows}`;
+  // Deterministic lightweight hash of gridData so distinct patterns of the same size never collide
+  const gridFingerprint = useMemo(() => {
+    let hash = 2166136261;
+    const step = Math.max(1, Math.floor(state.gridData.length / 256));
+    for (let i = 0; i < state.gridData.length; i += step) {
+      const s = state.gridData[i] || '';
+      for (let j = 0; j < s.length; j++) {
+        hash ^= s.charCodeAt(j);
+        hash = Math.imul(hash, 16777619);
+      }
+    }
+    return (hash >>> 0).toString(36);
+  }, [state.gridData]);
+
+  const progressKey = `make-progress-${state.style}-${state.cols}x${state.rows}-${gridFingerprint}`;
   const [rowIdx, setRowIdx] = useState(0);
   const [runIdx, setRunIdx] = useState(0);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -77,24 +96,31 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
   const [autoAdvanceSec, setAutoAdvanceSec] = useState(0); // 0 = manual
   const [isPlaying, setIsPlaying] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const hydratedKeyRef = useRef<string | null>(null);
 
-  // Restore saved bench progress from IndexedDB
+  // Restore saved bench progress from IndexedDB before allowing writes for this key
   useEffect(() => {
     let active = true;
+    hydratedKeyRef.current = null;
     idbGet<{ rowIdx: number; runIdx: number }>(progressKey).then((saved) => {
-      if (!active || !saved) return;
-      if (saved.rowIdx < parsedRows.length) {
+      if (!active) return;
+      if (saved && saved.rowIdx >= 0 && saved.rowIdx < parsedRows.length) {
         setRowIdx(saved.rowIdx);
         setRunIdx(saved.runIdx || 0);
+      } else {
+        setRowIdx(0);
+        setRunIdx(0);
       }
+      hydratedKeyRef.current = progressKey;
     });
     return () => {
       active = false;
     };
   }, [progressKey, parsedRows.length]);
 
-  // Persist progress on every step
+  // Persist progress only after hydration completes for the active progressKey
   useEffect(() => {
+    if (hydratedKeyRef.current !== progressKey) return;
     void idbSet(progressKey, { rowIdx, runIdx });
   }, [progressKey, rowIdx, runIdx]);
 

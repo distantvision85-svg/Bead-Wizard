@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppState } from '../types';
-import { clearOfflineDb } from '../utils/offlineDb';
+import { clearOfflineDb, getAllStash, listProjectsFromDb, saveProjectToDb, setStashEntry, SavedProjectRecord, StashEntry } from '../utils/offlineDb';
+import { getStitchLattice } from '../utils/wrappingEngine';
 import { Settings, X, Check } from 'lucide-react';
 
 interface PreferencesModalProps {
@@ -422,12 +423,27 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state));
-                  const dlAnchorElem = document.createElement('a');
-                  dlAnchorElem.setAttribute('href', dataStr);
-                  dlAnchorElem.setAttribute('download', `bead-wizard-backup-${new Date().toISOString().slice(0, 10)}.json`);
-                  dlAnchorElem.click();
+                onClick={async () => {
+                  try {
+                    const [projects, stash] = await Promise.all([listProjectsFromDb(), getAllStash()]);
+                    const payload = {
+                      schemaVersion: '1.3.1',
+                      exportedAt: new Date().toISOString(),
+                      state,
+                      projects,
+                      stash,
+                    };
+                    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const dlAnchorElem = document.createElement('a');
+                    dlAnchorElem.href = url;
+                    dlAnchorElem.download = `bead-wizard-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                    dlAnchorElem.click();
+                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    showToast('Full studio backup exported!', 'success');
+                  } catch {
+                    showToast('Could not export backup.', 'error');
+                  }
                 }}
                 className="flex-1 py-2 bg-blue-950/40 hover:bg-blue-900/60 border border-blue-900/50 rounded-lg text-xs font-bold text-blue-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
               >
@@ -444,16 +460,48 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                     const file = target?.files?.[0];
                     if (file) {
                       const reader = new FileReader();
-                      reader.onload = (ev) => {
+                      reader.onload = async (ev) => {
                         try {
-                          const imported = JSON.parse(String(ev.target?.result || '')) as Partial<AppState>;
-                          if (imported && Array.isArray(imported.gridData)) {
-                            setState((s) => ({ ...s, ...imported }));
-                            showToast('Successfully restored project backup!', 'success');
-                            onClose();
-                          } else {
-                            showToast('Invalid backup file.', 'error');
+                          const raw = JSON.parse(String(ev.target?.result || '')) as {
+                            state?: Partial<AppState>;
+                            projects?: SavedProjectRecord[];
+                            stash?: Record<string, StashEntry>;
+                          } & Partial<AppState>;
+                          const importedState = raw && typeof raw === 'object' && raw.state && Array.isArray(raw.state.gridData)
+                            ? raw.state
+                            : raw;
+                          const cols = Number(importedState?.cols);
+                          const rows = Number(importedState?.rows);
+                          const validDims =
+                            Number.isInteger(cols) &&
+                            Number.isInteger(rows) &&
+                            cols >= 4 &&
+                            cols <= 200 &&
+                            rows >= 4 &&
+                            rows <= 200 &&
+                            Array.isArray(importedState?.gridData) &&
+                            importedState.gridData.length === cols * rows;
+                          if (!validDims) {
+                            showToast('Invalid backup file: grid dimensions do not match.', 'error');
+                            return;
                           }
+                          if (Array.isArray(raw.projects)) {
+                            await Promise.all(
+                              raw.projects
+                                .filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string')
+                                .map((p) => saveProjectToDb(p))
+                            );
+                          }
+                          if (raw.stash && typeof raw.stash === 'object') {
+                            await Promise.all(
+                              Object.entries(raw.stash)
+                                .filter(([, entry]) => entry && typeof entry.skuId === 'string' && typeof entry.grams === 'number')
+                                .map(([skuId, entry]) => setStashEntry(entry, skuId))
+                            );
+                          }
+                          setState((s) => ({ ...s, ...importedState, cols, rows }));
+                          showToast('Successfully restored studio backup!', 'success');
+                          onClose();
                         } catch {
                           showToast('Error parsing backup file.', 'error');
                         }

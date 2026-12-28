@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, Loader2, Compass } from 'lucide-react';
 
 interface SplashScreenProps {
@@ -17,26 +17,35 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
     { threshold: 98, text: 'Weaving standard artisan palettes...' },
   ];
 
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
   useEffect(() => {
-    const interval = setInterval(() => {
+    let finishTimer: number | null = null;
+    const interval = window.setInterval(() => {
       setProgress(prev => {
         if (prev >= 100) {
-          clearInterval(interval);
-          setTimeout(onComplete, 400); // Small pause for completeness
+          window.clearInterval(interval);
+          if (finishTimer === null) {
+            finishTimer = window.setTimeout(() => onCompleteRef.current(), 180);
+          }
           return 100;
         }
-        
-        const step = loadingSteps.find(s => prev < s.threshold);
+
+        const next = Math.min(100, prev + 25);
+        const step = loadingSteps.find(s => next < s.threshold);
         if (step) {
           setStatusText(step.text);
         }
-        
-        return prev + Math.floor(Math.random() * 8) + 3;
+        return next;
       });
-    }, 120);
+    }, 80);
 
-    return () => clearInterval(interval);
-  }, [onComplete]);
+    return () => {
+      window.clearInterval(interval);
+      if (finishTimer !== null) window.clearTimeout(finishTimer);
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 bg-[#041214] flex flex-col items-center justify-center p-6 text-white overflow-hidden select-none z-[1000]">
@@ -91,7 +100,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       {/* Humble footnote */}
       <div className="absolute bottom-6 left-0 right-0 text-center flex items-center justify-center gap-1 text-[10px] font-mono text-slate-600">
         <Compass size={11} className="text-slate-500" />
-        <span>STITCH DRAFT TRADITIONAL • VERSION 1.3.0 • PHYSICAL COMPLIANT</span>
+        <span>STITCH DRAFT TRADITIONAL • VERSION 1.3.1 • PHYSICAL COMPLIANT</span>
       </div>
     </div>
   );

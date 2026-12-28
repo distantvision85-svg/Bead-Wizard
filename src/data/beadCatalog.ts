@@ -1,4 +1,4 @@
-import { idbGet, idbSet } from '../utils/offlineDb';
+import { idbDelete, idbGet, idbKeys, idbSet } from '../utils/offlineDb';
 
 export type BeadFinish =
   | 'opaque'
@@ -85,8 +85,21 @@ function unpackColumnar(raw: RawColumnarCatalog): CatalogBead[] {
   }));
 }
 
+async function evictStaleCatalogCaches(): Promise<void> {
+  try {
+    const keys = await idbKeys();
+    await Promise.all(
+      keys
+        .filter((k) => k.startsWith('bead-catalog-v') && k !== CATALOG_CACHE_KEY)
+        .map((k) => idbDelete(k))
+    );
+  } catch {
+    // Best-effort cleanup
+  }
+}
+
 export async function loadBeadCatalog(): Promise<CatalogBead[]> {
-  if (cachedCatalog) return cachedCatalog;
+  if (cachedCatalog && cachedCatalog.length > 0) return cachedCatalog;
   if (loadPromise) return loadPromise;
 
   loadPromise = (async () => {
@@ -102,17 +115,21 @@ export async function loadBeadCatalog(): Promise<CatalogBead[]> {
       const resp = await fetch('./data/bead-catalog.json');
       if (resp.ok) {
         const raw = (await resp.json()) as RawColumnarCatalog;
-        cachedCatalog = unpackColumnar(raw);
-        // Persist in IndexedDB for next launch
-        void idbSet(CATALOG_CACHE_KEY, raw);
-        return cachedCatalog;
+        const unpacked = unpackColumnar(raw);
+        if (unpacked.length > 0) {
+          cachedCatalog = unpacked;
+          // Persist in IndexedDB for next launch and evict older schema caches
+          void idbSet(CATALOG_CACHE_KEY, raw).then(() => evictStaleCatalogCaches());
+          return cachedCatalog;
+        }
       }
     } catch (err) {
       console.warn('Could not load bead-catalog.json:', err);
     }
 
-    cachedCatalog = [];
-    return cachedCatalog;
+    // Do not poison cachedCatalog with [] on transient failure so callers can retry
+    loadPromise = null;
+    return [];
   })();
 
   return loadPromise;
@@ -241,12 +258,8 @@ export function matchHexToCatalogBead(
     if (options?.brand && bead.brand !== options.brand) continue;
     if (options?.line && bead.line !== options.line) continue;
 
-    // Fast Euclidean Lab pre-filter before full CIEDE2000
-    const quick =
-      Math.pow(targetLab[0] - bead.lab[0], 2) +
-      Math.pow(targetLab[1] - bead.lab[1], 2) +
-      Math.pow(targetLab[2] - bead.lab[2], 2);
-    if (best && quick > bestDe * bestDe * 2.5 + 150) continue;
+    // Guaranteed lower bound for CIEDE2000: SL <= 1.747, so |dL| / 1.75 <= deltaE2000
+    if (best && Math.abs(targetLab[0] - bead.lab[0]) > bestDe * 1.75) continue;
 
     const de = deltaE2000(targetLab, bead.lab);
     if (de < bestDe) {

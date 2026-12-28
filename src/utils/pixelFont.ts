@@ -85,8 +85,8 @@ export function shiftGridWrap(grid: string[], cols: number, rows: number, dc: nu
   const next = new Array<string>(cols * rows).fill('rgba(255,255,255,0.05)');
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const nr = (r + dr + rows) % rows;
-      const nc = (c + dc + cols) % cols;
+      const nr = (((r + dr) % rows) + rows) % rows;
+      const nc = (((c + dc) % cols) + cols) % cols;
       next[nr * cols + nc] = grid[r * cols + c];
     }
   }

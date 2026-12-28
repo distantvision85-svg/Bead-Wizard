@@ -33,11 +33,24 @@ export default function App() {
   
   // Global Toast Notification System
   const [toast, setToast] = useState<{message: string, type: 'success' | 'info' | 'error'} | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const showToast = (message: string, type: 'success' | 'info' | 'error' = 'info') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Auto-open both panels on desktop viewports for beautiful spatial experience
   useEffect(() => {
@@ -117,13 +130,21 @@ export default function App() {
     stateRef.current = state;
   }, [state]);
 
-  // Pre-warm offline 4,597 SKU bead catalog & listen for PWA offline-ready status
+  const skipImageReprocessOnceRef = useRef(false);
+
+  // Pre-warm offline 4,597 SKU bead catalog & hydrate active draft from IndexedDB (primary store)
   useEffect(() => {
     void loadBeadCatalog();
     void listProjectsFromDb().then(setSavedProjects);
     void idbGet<AppState>('active-draft').then((saved) => {
-      if (saved && Array.isArray(saved.gridData) && saved.gridData.length > 0 && !localStorage.getItem('bead-wizard-project-draft')) {
+      if (saved && Array.isArray(saved.gridData) && saved.gridData.length > 0) {
+        if (saved.themePreference === '#052326') {
+          saved.themePreference = '#023c40';
+        }
+        skipImageReprocessOnceRef.current = true;
         setState((prev) => ({ ...prev, ...saved }));
+        // Clear legacy localStorage draft so stale small drafts never conflict with IndexedDB
+        try { localStorage.removeItem('bead-wizard-project-draft'); } catch { /* ignore */ }
       }
     });
     const onOfflineReady = () => showToast('Offline mode ready — 4,597 bead SKUs cached', 'success');
@@ -136,14 +157,13 @@ export default function App() {
     };
   }, []);
 
-  const saveProject = () => {
-    try {
-      void idbSet('active-draft', stateRef.current);
-      localStorage.setItem('bead-wizard-project-draft', JSON.stringify(stateRef.current));
+  const saveProject = async () => {
+    const ok = await idbSet('active-draft', stateRef.current);
+    if (ok) {
+      try { localStorage.removeItem('bead-wizard-project-draft'); } catch { /* ignore */ }
       showToast('Project Draft Saved!', 'success');
-    } catch (e) {
-      console.warn('Failed to save project draft:', e);
-      showToast('Storage quota exceeded — could not save draft', 'error');
+    } else {
+      showToast('Offline storage unavailable — could not save draft', 'error');
     }
   };
 
@@ -155,12 +175,7 @@ export default function App() {
     if (state.autoSaveInterval === '5m') timeMs = 300000;
 
     const interval = setInterval(() => {
-      try {
-        void idbSet('active-draft', stateRef.current);
-        localStorage.setItem('bead-wizard-project-draft', JSON.stringify(stateRef.current));
-      } catch (e) {
-        console.warn('Auto-save failed:', e);
-      }
+      void idbSet('active-draft', stateRef.current);
     }, timeMs);
 
     return () => clearInterval(interval);
@@ -196,7 +211,8 @@ export default function App() {
 
   const handleLoadSavedProject = (record: SavedProjectRecord) => {
     if (record.state && typeof record.state === 'object') {
-      setState((prev) => ({ ...prev, ...(record.state as Partial<AppState>) }));
+      skipImageReprocessOnceRef.current = true;
+      setState((prev) => ({ ...prev, ...(record.state as Partial<AppState>), projectName: record.name }));
       setCurrScreen('editor');
       showToast(`Opened "${record.name}"`, 'success');
     }
@@ -222,45 +238,57 @@ export default function App() {
     }
   };
 
+  const MAX_UNDO_HISTORY = 40;
   const [undoStack, setUndoStack] = useState<string[][]>([]);
   const [redoStack, setRedoStack] = useState<string[][]>([]);
 
-  // Push current gridData snapshot to undo stack
+  // Push current gridData snapshot to bounded undo stack
   const pushToUndo = (gridSnapshot: string[]) => {
-    setUndoStack(prev => [...prev, [...gridSnapshot]]);
+    setUndoStack(prev => {
+      const next = [...prev, [...gridSnapshot]];
+      return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
+    });
     setRedoStack([]);
   };
 
   const handleUndo = () => {
-    if (undoStack.length === 0) return;
-    const previousGrid = undoStack[undoStack.length - 1];
-    setUndoStack(prev => prev.slice(0, -1));
-    setRedoStack(prev => [...prev, [...state.gridData]]);
-    setState(s => ({
-      ...s,
-      gridData: previousGrid
-    }));
+    setUndoStack(prev => {
+      if (prev.length === 0) return prev;
+      const previousGrid = prev[prev.length - 1];
+      setRedoStack(rPrev => {
+        const next = [...rPrev, [...stateRef.current.gridData]];
+        return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
+      });
+      setState(s => ({ ...s, gridData: previousGrid }));
+      return prev.slice(0, -1);
+    });
   };
 
   const handleRedo = () => {
-    if (redoStack.length === 0) return;
-    const nextGrid = redoStack[redoStack.length - 1];
-    setRedoStack(prev => prev.slice(0, -1));
-    setUndoStack(prev => [...prev, [...state.gridData]]);
-    setState(s => ({
-      ...s,
-      gridData: nextGrid
-    }));
+    setRedoStack(prev => {
+      if (prev.length === 0) return prev;
+      const nextGrid = prev[prev.length - 1];
+      setUndoStack(uPrev => {
+        const next = [...uPrev, [...stateRef.current.gridData]];
+        return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
+      });
+      setState(s => ({ ...s, gridData: nextGrid }));
+      return prev.slice(0, -1);
+    });
   };
 
-  // Keyboard Shortcuts (Ctrl+Z, Ctrl+Y, Command+Shift+Z, etc)
+  const undoRedoRef = useRef({ handleUndo, handleRedo });
+  undoRedoRef.current = { handleUndo, handleRedo };
+
+  // Keyboard Shortcuts (Ctrl+Z, Ctrl+Y, Command+Shift+Z) — bound once on mount
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
+      const target = e.target as HTMLElement | null;
       if (
-        target.tagName === 'INPUT' || 
-        target.tagName === 'TEXTAREA' || 
-        target.tagName === 'SELECT' || 
+        !target ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
         target.isContentEditable
       ) {
         return;
@@ -272,13 +300,13 @@ export default function App() {
       if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
-          handleRedo();
+          undoRedoRef.current.handleRedo();
         } else {
-          handleUndo();
+          undoRedoRef.current.handleUndo();
         }
       } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
         e.preventDefault();
-        handleRedo();
+        undoRedoRef.current.handleRedo();
       }
     };
 
@@ -286,7 +314,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [undoStack, redoStack, state.gridData]);
+  }, []);
 
   // Clear paint history when grid layout changes
   useEffect(() => {
@@ -295,8 +323,12 @@ export default function App() {
   }, [state.cols, state.rows]);
 
   useEffect(() => {
+    if (skipImageReprocessOnceRef.current) {
+      skipImageReprocessOnceRef.current = false;
+      return;
+    }
     if (state.sourceImage) {
-      processImageToGrid(
+      const cancel = processImageToGrid(
         state.sourceImage,
         state.cols,
         state.rows,
@@ -317,9 +349,17 @@ export default function App() {
           despeckle: state.despeckle
         },
         (newGrid) => {
+          const prevGrid = stateRef.current.gridData;
+          if (
+            prevGrid.length === newGrid.length &&
+            prevGrid.some((c) => c !== 'rgba(255,255,255,0.05)')
+          ) {
+            pushToUndo(prevGrid);
+          }
           setState(s => ({ ...s, gridData: newGrid }));
         }
       );
+      return cancel;
     } else {
       const expectedSize = state.cols * state.rows;
       if (state.gridData.length !== expectedSize) {
@@ -637,6 +677,7 @@ export default function App() {
 
                   setState(s => ({
                     ...s,
+                    projectName: config.name || s.projectName,
                     style: config.style,
                     material: config.material,
                     cols: config.cols,
@@ -644,7 +685,7 @@ export default function App() {
                     gridData: initialData,
                     sourceImage: null,
                     simulationGeometry: config.simulationGeometry || s.simulationGeometry,
-                    targetFormLabel: config.targetFormLabel,
+                    targetFormLabel: config.targetFormLabel || config.name,
                     closureInstructions: config.closureInstructions
                   }));
 

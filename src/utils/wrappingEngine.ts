@@ -177,7 +177,9 @@ export function calculateLighterCaseWrap(params: {
   if (!isOddSpiral && cols % 2 !== 0) cols += 1;
   if (isOddSpiral && cols % 2 === 0) cols += 1;
 
-  let rows = Math.max(12, Math.round(H / Math.max(0.8, lattice.cellHeightMm)));
+  // Circumference uses outer diameter (spec.widthMm); vertical sleeve height uses hole-axis bead length (spec.heightMm)
+  const rowStepMm = Math.max(0.8, spec.heightMm);
+  let rows = Math.max(12, Math.round(H / rowStepMm));
   if (rows % 2 !== 0 && !isOddSpiral) rows += 1;
 
   return {
@@ -186,7 +188,7 @@ export function calculateLighterCaseWrap(params: {
     cols,
     rows,
     physicalWidthMm: parseFloat((cols * spec.widthMm).toFixed(1)),
-    physicalHeightMm: parseFloat((rows * lattice.cellHeightMm).toFixed(1)),
+    physicalHeightMm: parseFloat((rows * rowStepMm).toFixed(1)),
     innerPerimeterMm: parseFloat(innerPerimeterMm.toFixed(1)),
     neutralPerimeterMm: parseFloat(neutralPerimeterMm.toFixed(1)),
     seamStatus: isOddSpiral ? 'continuous-odd-spiral' : 'seamless-even',
@@ -497,8 +499,14 @@ export function generateCraftWordChart(
   }
 
   if (s.includes('peyote') || s.includes('cellini') || s.includes('bezel')) {
+    const isTubularPeyote = s.includes('tubular') || s.includes('cellini') || s.includes('bezel');
     const lines: string[] = [];
-    if (rows >= 2) {
+    if (rows === 1) {
+      const rowColors: string[] = [];
+      for (let c = 0; c < cols; c++) rowColors.push(gridData[c]);
+      const txt = rle(rowColors);
+      if (txt) lines.push(`Row 1 (${isTubularPeyote ? 'Round 1 ↻' : '→'}): ${txt}`);
+    } else if (rows >= 2) {
       // Combine Rows 1 & 2 (alternating foundation pass)
       const combined: string[] = [];
       for (let c = 0; c < cols; c++) {
@@ -506,15 +514,19 @@ export function generateCraftWordChart(
         combined.push(gridData[1 * cols + c]);
       }
       const txt = rle(combined);
-      if (txt) lines.push(`Row 1 & 2 (Foundation Stringing →): ${txt}`);
+      if (txt) lines.push(`Row 1 & 2 (Foundation Stringing ${isTubularPeyote ? '↻' : '→'}): ${txt}`);
     }
     for (let r = 2; r < rows; r++) {
       const rowColors: string[] = [];
       for (let c = 0; c < cols; c++) rowColors.push(gridData[r * cols + c]);
-      const rev = r % 2 === 0;
+      // Tubular rounds always travel in one continuous direction; only flat peyote reverses alternate rows
+      const rev = !isTubularPeyote && r % 2 === 0;
       if (rev) rowColors.reverse();
       const txt = rle(rowColors);
-      if (txt) lines.push(`Row ${r + 1} (${rev ? '←' : '→'}): ${txt}`);
+      if (txt) {
+        const dirLabel = isTubularPeyote ? '↻' : rev ? '←' : '→';
+        lines.push(`${isTubularPeyote ? 'Round' : 'Row'} ${r + 1} (${dirLabel}): ${txt}`);
+      }
     }
     return { mode: 'peyote', lines, legend };
   }
@@ -537,6 +549,12 @@ export function generateCraftWordChart(
 }
 
 /** Generate lossless vector SVG of the flat bead pattern with physical aspect ratio & stagger */
+const SAFE_SVG_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/;
+
+function sanitizeSvgColor(color: string): string {
+  return SAFE_SVG_COLOR_RE.test(color.trim()) ? color.trim() : '#94a3b8';
+}
+
 export function exportPatternToSvg(
   gridData: string[],
   cols: number,
@@ -546,25 +564,57 @@ export function exportPatternToSvg(
 ): string {
   const EMPTY = 'rgba(255,255,255,0.05)';
   const lattice = getStitchLattice(style, material);
+  const spec = BEAD_SPECS[material] || BEAD_SPECS['Miyuki Delica 11/0'];
   const scale = 12; // px per mm
   const bw = lattice.cellWidthMm * scale;
   const bh = lattice.cellHeightMm * scale;
   const pad = 20;
   const width = Math.ceil(cols * bw + bw + pad * 2);
   const height = Math.ceil(rows * bh + bh + pad * 2);
+  const shapeRx =
+    spec.shape === 'round'
+      ? Math.min(bw, bh) * 0.42
+      : spec.shape === 'two-hole' || spec.shape === 'crystal'
+      ? 1.2
+      : 2.2;
 
   const rects: string[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const color = gridData[r * cols + c];
-      if (!color || color === EMPTY) continue;
+      const rawColor = gridData[r * cols + c];
+      if (!rawColor || rawColor === EMPTY) continue;
+      const color = sanitizeSvgColor(rawColor);
       let x = pad + c * bw;
       let y = pad + r * bh;
-      if (lattice.offsetAxis === 'col-half-drop' && c % 2 === 1) y += bh * 0.5;
-      if (lattice.offsetAxis === 'row-half-drop' && r % 2 === 1) x += bw * 0.5;
-      if (lattice.offsetAxis === 'helical') x += ((r * 0.5) % 1) * bw;
+      let w = Math.max(1, bw - 1);
+      let h = Math.max(1, bh - 1);
+      let transform = '';
+
+      if (lattice.offsetAxis === 'col-half-drop' && c % 2 === 1) {
+        y += bh * 0.5;
+      } else if (lattice.offsetAxis === 'row-half-drop' && r % 2 === 1) {
+        x += bw * 0.5;
+      } else if (lattice.offsetAxis === 'helical') {
+        x += ((r * 0.5) % 1) * bw;
+      } else if (lattice.offsetAxis === 'paired-tilt') {
+        const angle = c % 2 === 0 ? -14 : 14;
+        const cx = x + w * 0.5;
+        const cy = y + h * 0.5;
+        transform = ` transform="rotate(${angle} ${cx.toFixed(1)} ${cy.toFixed(1)})"`;
+      } else if (lattice.offsetAxis === 'raw-unit') {
+        // Alternate horizontal and vertical bead orientations in Right-Angle Weave
+        const isHorizontal = (r + c) % 2 === 0;
+        if (isHorizontal) {
+          h = Math.max(1, h * 0.72);
+          y += (bh - 1 - h) * 0.5;
+        } else {
+          w = Math.max(1, w * 0.72);
+          x += (bw - 1 - w) * 0.5;
+        }
+      }
+
       rects.push(
-        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(bh - 1).toFixed(1)}" rx="3" fill="${color}" stroke="#1e293b" stroke-width="0.6"/>`
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${shapeRx.toFixed(1)}" fill="${color}" stroke="#1e293b" stroke-width="0.6"${transform}/>`
       );
     }
   }

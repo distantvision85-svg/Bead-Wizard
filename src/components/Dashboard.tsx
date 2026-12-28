@@ -55,7 +55,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-widest bg-teal-500/20 text-teal-300 border border-teal-500/20 uppercase">
-              Offline Studio v1.2
+              Offline Studio v1.3.1
             </span>
             <span className="text-[11px] font-mono text-slate-400">• 4,597 Bead SKUs Cached</span>
           </div>
