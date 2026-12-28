@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { AppState } from '../types';
 import { detectPlatform } from '../utils/platform';
 import { useHaptics } from '../utils/haptics';
@@ -33,7 +33,8 @@ import {
   Sparkles,
   X
 } from 'lucide-react';
-import { Simulation3D } from './Simulation3D';
+import { FastGridCanvas } from './FastGridCanvas';
+const Simulation3D = lazy(() => import('./Simulation3D').then((m) => ({ default: m.Simulation3D })));
 import { getStitchLattice, indexToSymbol } from '../utils/wrappingEngine';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
 import { stampTextOntoGrid, shiftGridWrap } from '../utils/pixelFont';
@@ -633,7 +634,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       )}
 
       {viewMode === '3d' ? (
-        <Simulation3D state={state} setState={setState} />
+        <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs font-mono text-teal-300 bg-[#0b0b0f] rounded-xl border border-white/5">Loading 3D Simulation...</div>}>
+          <Simulation3D state={state} setState={setState} />
+        </Suspense>
       ) : (
         <div 
           ref={stageScrollRef}
@@ -730,7 +733,30 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                   </div>
                 )}
 
-            {/* The actual modular, scalable layout Grid container */}
+            {/* High-DPI Canvas fast-path for >2,500 beads; DOM grid for <=2,500 beads */}
+            {state.cols * state.rows > 2500 ? (
+              <FastGridCanvas
+                cols={state.cols}
+                rows={state.rows}
+                gridData={state.gridData}
+                beadWidth={beadWidth}
+                beadHeight={beadHeight}
+                isHalfDropRow={isHalfDropRow}
+                isHalfDropCol={isHalfDropCol}
+                isRound={isRound}
+                showBeadBorders={showBeadBorders}
+                activeRowTracker={activeRowTracker}
+                emptyFill={STAGE_THEMES[gridTheme].accent}
+                backgroundFill={gridTheme === 'ebony' ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.45)'}
+                colorblindEnabled={Boolean(state.colorblindMode && state.colorblindMode !== 'none')}
+                colorSymbols={colorSymbols}
+                brushMode={brushMode}
+                isPanning={isPanning}
+                onStartPaint={startPainting}
+                onDragPaint={(idx) => handleBeadPaint(idx)}
+                onHoverCell={setHoveredCell}
+              />
+            ) : (
             <div 
               className="relative select-none shadow-2xl rounded-xl p-3 border border-white/5"
               style={{
@@ -819,6 +845,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 );
               })}
             </div>
+            )}
               </div>
             </div>
           </div>

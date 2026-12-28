@@ -53,7 +53,7 @@ interface RawColumnarCatalog {
   ]>;
 }
 
-const CATALOG_CACHE_KEY = 'bead-catalog-v1.2.0';
+const CATALOG_CACHE_KEY = 'bead-catalog-v1.3.0';
 let cachedCatalog: CatalogBead[] | null = null;
 let cachedMeta: { schemaVersion: string; attribution: string; count: number } | null = null;
 let loadPromise: Promise<CatalogBead[]> | null = null;

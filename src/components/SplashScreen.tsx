@@ -91,7 +91,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       {/* Humble footnote */}
       <div className="absolute bottom-6 left-0 right-0 text-center flex items-center justify-center gap-1 text-[10px] font-mono text-slate-600">
         <Compass size={11} className="text-slate-500" />
-        <span>STITCH DRAFT TRADITIONAL • VERSION 1.2.0 • PHYSICAL COMPLIANT</span>
+        <span>STITCH DRAFT TRADITIONAL • VERSION 1.3.0 • PHYSICAL COMPLIANT</span>
       </div>
     </div>
   );

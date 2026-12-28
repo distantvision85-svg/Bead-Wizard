@@ -1,29 +1,31 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SidebarLeft } from './components/SidebarLeft';
 import { SidebarRight } from './components/SidebarRight';
 import { CanvasArea } from './components/CanvasArea';
-import { AppState } from './types';
+import { AppState, AppScreen } from './types';
 import { Menu, SlidersHorizontal, X, Settings, Check, LayoutGrid, PlusCircle, PenTool, Library, BookOpen, Sliders, Cpu, Save, Printer, Bell, Info, Headphones } from 'lucide-react';
 import { processImageToGrid } from './imageProcessor';
 import { OFFLINE_SAMPLE_IMAGE } from './utils/sampleImage';
 import { loadBeadCatalog } from './data/beadCatalog';
-import { idbGet, idbSet, listProjectsFromDb, saveProjectToDb, deleteProjectFromDb, clearOfflineDb, SavedProjectRecord } from './utils/offlineDb';
+import { idbGet, idbSet, listProjectsFromDb, saveProjectToDb, deleteProjectFromDb, SavedProjectRecord } from './utils/offlineDb';
 
-// New screen modules
+// Core eagerly loaded modules + route-level lazy screens for fast initial load
 import { SplashScreen } from './components/SplashScreen';
 import { Dashboard } from './components/Dashboard';
-import { ProjectCreator } from './components/ProjectCreator';
-import { PatternDevelopment } from './components/PatternDevelopment';
-import { PatternLibrary, CatalogPattern } from './components/PatternLibrary';
-import { HandbookView } from './components/HandbookView';
-import { PatternPrintView } from './components/PatternPrintView';
-import { MakeMode } from './components/MakeMode';
+import { MobileNavBar } from './components/MobileNavBar';
+import { PreferencesModal } from './components/PreferencesModal';
+
+const ProjectCreator = lazy(() => import('./components/ProjectCreator').then((m) => ({ default: m.ProjectCreator })));
+const PatternDevelopment = lazy(() => import('./components/PatternDevelopment').then((m) => ({ default: m.PatternDevelopment })));
+const PatternLibrary = lazy(() => import('./components/PatternLibrary').then((m) => ({ default: m.PatternLibrary })));
+const HandbookView = lazy(() => import('./components/HandbookView').then((m) => ({ default: m.HandbookView })));
+const PatternPrintView = lazy(() => import('./components/PatternPrintView').then((m) => ({ default: m.PatternPrintView })));
+const MakeMode = lazy(() => import('./components/MakeMode').then((m) => ({ default: m.MakeMode })));
 
 export default function App() {
-  const [currScreen, setCurrScreen] = useState<'splash' | 'dashboard' | 'editor' | 'create' | 'develop' | 'library' | 'handbook' | 'make'>('dashboard');
+  const [currScreen, setCurrScreen] = useState<AppScreen>('dashboard');
   const [savedProjects, setSavedProjects] = useState<SavedProjectRecord[]>([]);
-  const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
@@ -169,19 +171,6 @@ export default function App() {
     document.body.dataset.density = state.uiDensity || 'comfortable';
     document.body.dataset.highContrast = state.highContrastMode ? 'true' : 'false';
   }, [state.uiDensity, state.highContrastMode]);
-
-  // Close Preferences modal on Escape
-  useEffect(() => {
-    if (!settingsPageOpen) return;
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSettingsPageOpen(false);
-        setConfirmFactoryReset(false);
-      }
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [settingsPageOpen]);
 
   const handleSaveProjectSnapshot = async (name: string) => {
     const record: SavedProjectRecord = {
@@ -418,7 +407,7 @@ export default function App() {
 
         {/* Global Desktop Navigation Links */}
         <div className="hidden lg:flex items-center gap-1.5 bg-white/5 p-1 rounded-xl border border-white/5 mx-2">
-          {[
+          {([
             { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
             { id: 'editor', label: 'Drafting Editor', icon: PenTool },
             { id: 'create', label: 'New Project', icon: PlusCircle },
@@ -426,13 +415,13 @@ export default function App() {
             { id: 'library', label: 'Pattern Catalog', icon: Library },
             { id: 'make', label: 'Bench Make', icon: Headphones },
             { id: 'handbook', label: 'Artisan Handbook', icon: BookOpen },
-          ].map(tab => {
+          ] as Array<{ id: AppScreen; label: string; icon: React.ComponentType<{ size?: number }> }>).map(tab => {
             const TabIcon = tab.icon;
             const isTabActive = currScreen === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setCurrScreen(tab.id as any)}
+                onClick={() => setCurrScreen(tab.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer ${
                   isTabActive
                     ? 'bg-teal-600/25 text-teal-200 border border-teal-500/30'
@@ -609,6 +598,7 @@ export default function App() {
                 onDeleteSavedProject={handleDeleteSavedProject}
               />
             )}
+            <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-teal-300">Loading module...</div>}>
             {currScreen === 'create' && (
               <ProjectCreator 
                 onCreate={(config) => {
@@ -709,491 +699,29 @@ export default function App() {
                 }}
               />
             )}
+            </Suspense>
           </motion.div>
         )}
         </AnimatePresence>
       </main>
 
       {/* Mobile & Tablet Bottom Navigation Bar */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="lg:hidden mt-2 shrink-0 glass-panel border border-white/10 px-1.5 py-1 flex items-center justify-around gap-1 z-[105]"
-      >
-        {[
-          { id: 'dashboard', label: 'Home', icon: LayoutGrid },
-          { id: 'editor', label: 'Editor', icon: PenTool },
-          { id: 'create', label: 'New', icon: PlusCircle },
-          { id: 'library', label: 'Catalog', icon: Library },
-          { id: 'make', label: 'Make', icon: Headphones },
-          { id: 'handbook', label: 'Guide', icon: BookOpen },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = currScreen === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setCurrScreen(item.id as any)}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-              className={`flex-1 flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                active ? 'bg-teal-600/30 text-teal-200 border border-teal-500/30' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Icon size={15} />
-              <span className="mt-0.5 leading-none">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <MobileNavBar currScreen={currScreen} onNavigate={setCurrScreen} />
 
       {/* Preferences Settings Modal */}
-      {settingsPageOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Global Artisan Preferences"
-          className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200"
-        >
-          <div className="bg-[#031d20] border border-white/10 rounded-2xl w-full max-w-[550px] overflow-hidden shadow-2xl shrink-0">
-            {/* Modal Header */}
-            <div className="px-6 py-4 bg-teal-950/25 border-b border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Settings size={20} className="text-teal-400 animate-spin-slow sr-only-focusable" />
-                <h2 className="text-base font-bold text-white tracking-tight">Global Artisan Preferences</h2>
-              </div>
-              <button
-                onClick={() => setSettingsPageOpen(false)}
-                className="p-1 px-2.5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white rounded-lg transition-colors border border-white/10 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      <PreferencesModal
+        open={settingsPageOpen}
+        state={state}
+        setState={setState}
+        onClose={() => setSettingsPageOpen(false)}
+        showToast={showToast}
+      />
 
-            {/* Modal Body */}
-            <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto hide-scrollbar">
-              {/* Option 1: Measurement Unit Standard */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Artisan Sizing Standard</label>
-                <div className="grid grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/5">
-                  <button
-                    onClick={() => setState(s => ({ ...s, unitSystem: 'metric' }))}
-                    className={`py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      (state.unitSystem || 'metric') === 'metric'
-                        ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    Metric System (cm, mm)
-                  </button>
-                  <button
-                    onClick={() => setState(s => ({ ...s, unitSystem: 'imperial' }))}
-                    className={`py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      state.unitSystem === 'imperial'
-                        ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    Imperial System (inches)
-                  </button>
-                </div>
-                <p className="text-[10px] text-slate-400">
-                  Controls structural blueprint sizing readout calculations and PDF pattern templates.
-                </p>
-              </div>
-
-              {/* Option 2: Pattern Spacing Offset/Calibration */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Drafting Calibration Offset</label>
-                  <span className="text-xs font-mono text-teal-300">{(state.calibrationOffset || 0.0).toFixed(2)} mm</span>
-                </div>
-                <input
-                  type="range"
-                  min="-0.5"
-                  max="1.5"
-                  step="0.05"
-                  value={state.calibrationOffset !== undefined ? state.calibrationOffset : 0.0}
-                  onChange={(e) => setState(s => ({ ...s, calibrationOffset: parseFloat(e.target.value) }))}
-                  className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
-                />
-                <p className="text-[10px] text-slate-400">
-                  Compensates virtual spacing for stitch needle size, locking wraps, and draw friction.
-                </p>
-              </div>
-
-              {/* Option 2.5: Dynamic Spacing spectrum limits */}
-              <div className="space-y-2 bg-black/20 p-3.5 rounded-xl border border-white/5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">
-                  Interactive Spacing Bounds
-                </label>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                      <span>Tight Bounds (Min)</span>
-                      <span className="font-mono text-white">{(state.minSpacingBound ?? 0.2).toFixed(1)} mm</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1.5"
-                      step="0.1"
-                      value={state.minSpacingBound ?? 0.2}
-                      onChange={(e) => {
-                        const nextMin = parseFloat(e.target.value);
-                        setState(s => {
-                          const nextMax = Math.max(nextMin + 0.5, s.maxSpacingBound ?? 3.0);
-                          let nextSpacing = s.spacing;
-                          if (nextSpacing < nextMin) nextSpacing = nextMin;
-                          return {
-                            ...s,
-                            minSpacingBound: nextMin,
-                            maxSpacingBound: nextMax,
-                            spacing: nextSpacing,
-                            // Recalculate physical grid size if specs are physically driven
-                            ...(s.tubularSpecMode === 'dimensions' ? {
-                              cols: s.style.includes('Crochet') || s.style.includes('Tube')
-                                ? Math.max(5, Math.min(100, Math.round((Math.PI * (s.tubularTargetDiameter ?? 15)) / nextSpacing)))
-                                : Math.max(5, Math.min(100, Math.round((s as any).flatTargetWidth / nextSpacing)))
-                            } : {})
-                          };
-                        });
-                      }}
-                      className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                      <span>Loose Bounds (Max)</span>
-                      <span className="font-mono text-white">{(state.maxSpacingBound ?? 3.0).toFixed(1)} mm</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="1.6"
-                      max="6.0"
-                      step="0.1"
-                      value={state.maxSpacingBound ?? 3.0}
-                      onChange={(e) => {
-                        const nextMax = parseFloat(e.target.value);
-                        setState(s => {
-                          const nextMin = Math.min(nextMax - 0.5, s.minSpacingBound ?? 0.2);
-                          let nextSpacing = s.spacing;
-                          if (nextSpacing > nextMax) nextSpacing = nextMax;
-                          return {
-                            ...s,
-                            minSpacingBound: nextMin,
-                            maxSpacingBound: nextMax,
-                            spacing: nextSpacing,
-                            // Recalculate physical grid size if specs are physically driven
-                            ...(s.tubularSpecMode === 'dimensions' ? {
-                              cols: s.style.includes('Crochet') || s.style.includes('Tube')
-                                ? Math.max(5, Math.min(100, Math.round((Math.PI * (s.tubularTargetDiameter ?? 15)) / nextSpacing)))
-                                : Math.max(5, Math.min(100, Math.round((s as any).flatTargetWidth / nextSpacing)))
-                            } : {})
-                          };
-                        });
-                      }}
-                      className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
-                    />
-                  </div>
-                </div>
-                <p className="text-[10px] text-slate-400 leading-relaxed font-normal">
-                  Modulates the spectrum range and quick-presets (Tight, Medium, Loose) generated inside the sidebar workspace.
-                </p>
-              </div>
-
-              {/* Option 3: Auto Save Draft Interval */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Draft Auto-Save Frequency</label>
-                <div className="grid grid-cols-4 gap-1 bg-black/40 p-1 rounded-lg border border-white/5 text-[11px] text-slate-300">
-                  {['30s', '1m', '5m', 'manual'].map((interval) => (
-                    <button
-                      key={interval}
-                      onClick={() => setState(s => ({ ...s, autoSaveInterval: interval as any }))}
-                      className={`py-1.5 rounded-md font-bold transition-all capitalize cursor-pointer ${
-                        (state.autoSaveInterval || '1m') === interval
-                          ? 'bg-teal-500/20 text-teal-200 font-extrabold border border-teal-500/20'
-                          : 'text-slate-500 hover:text-slate-300'
-                      }`}
-                    >
-                      {interval === 'manual' ? 'Manual' : interval}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Option 4: Canvas workspace background Theme selection */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Bead Stage Backdrop Theme</label>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                  {[
-                    { hex: '#023c40', label: 'Turquoise Slate' },
-                    { hex: '#0f172a', label: 'Cosmic Slate' },
-                    { hex: '#1e1b4b', label: 'Indigo Violet' },
-                    { hex: '#0b0b0f', label: 'Abyssal Black' }
-                  ].map((t) => (
-                    <button
-                      key={t.hex}
-                      onClick={() => setState(s => ({ ...s, themePreference: t.hex as any }))}
-                      className={`flex items-center gap-1.5 p-2 rounded-lg border transition-all text-left text-xs text-slate-200 cursor-pointer ${
-                        (state.themePreference || '#023c40') === t.hex
-                          ? 'bg-teal-600/15 border-teal-500/40 text-teal-200 font-bold'
-                          : 'bg-black/20 border-white/5 hover:border-white/10'
-                      }`}
-                    >
-                      <div className="w-3.5 h-3.5 rounded-full border border-white/10 shrink-0" style={{ backgroundColor: t.hex }} />
-                      <span className="truncate">{t.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Option 5: DPI Export Resolution & Format */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Pattern Export Configuration</label>
-                <div className="grid grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-2">
-                  <button
-                    onClick={() => setState(s => ({ ...s, exportDpi: '150' }))}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      (state.exportDpi || '300') === '150'
-                        ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    150 DPI
-                  </button>
-                  <button
-                    onClick={() => setState(s => ({ ...s, exportDpi: '300' }))}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      (state.exportDpi || '300') === '300'
-                        ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    300 DPI
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2 p-1 bg-black/40 rounded-xl border border-white/5">
-                  {(['pdf', 'png', 'svg'] as const).map(format => (
-                    <button
-                      key={format}
-                      onClick={() => setState(s => ({ ...s, exportFormat: format }))}
-                      className={`py-1.5 rounded-lg text-xs font-bold transition-all uppercase cursor-pointer ${
-                        (state.exportFormat || 'pdf') === format
-                          ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {format}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2 mt-2 px-1">
-                  <input 
-                    type="checkbox" 
-                    id="includeSummary"
-                    checked={state.exportIncludeSummary ?? true} 
-                    onChange={(e) => setState(s => ({ ...s, exportIncludeSummary: e.target.checked }))}
-                    className="accent-teal-500 bg-black/40 cursor-pointer"
-                  />
-                  <label htmlFor="includeSummary" className="text-[10px] text-slate-300 cursor-pointer">Include comprehensive bead color inventory chart</label>
-                </div>
-              </div>
-
-              {/* Option 6: Interface Accessibilities */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Interface Scaling & Accessibility</label>
-                <div className="grid grid-cols-3 gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-2">
-                  {(['compact', 'comfortable', 'spacious'] as const).map(density => (
-                    <button
-                      key={density}
-                      onClick={() => setState(s => ({ ...s, uiDensity: density }))}
-                      className={`py-1.5 rounded-lg text-[10px] font-bold transition-all capitalize cursor-pointer ${
-                        (state.uiDensity || 'comfortable') === density
-                          ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {density} UI
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/5 mb-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-200 block">High Contrast Mode</label>
-                    <p className="text-[9px] text-slate-400 font-medium">Maximizes readability of bead textures.</p>
-                  </div>
-                  <button
-                    onClick={() => setState(s => ({ ...s, highContrastMode: !s.highContrastMode }))}
-                    className={`w-10 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
-                      state.highContrastMode
-                        ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                        : 'bg-slate-700/40 border-slate-600 flex justify-start'
-                    }`}
-                  >
-                    <div className="w-3.5 h-3.5 bg-white rounded-full shadow-md" />
-                  </button>
-                </div>
-                
-                <div className="grid grid-cols-4 gap-1 p-1 bg-black/40 rounded-xl border border-white/5">
-                  {(['none', 'protanopia', 'deuteranopia', 'tritanopia'] as const).map(mode => (
-                    <button
-                      key={mode}
-                      onClick={() => setState(s => ({ ...s, colorblindMode: mode }))}
-                      className={`py-1.5 rounded-lg text-[9px] font-bold transition-all capitalize cursor-pointer ${
-                        (state.colorblindMode || 'none') === mode
-                          ? 'bg-cyan-600/25 text-cyan-200 border border-cyan-500/35 font-extrabold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Option 7: Help System Dialog */}
-              <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/5">
-                <div>
-                  <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Artisan Guidelines Overlay</label>
-                  <p className="text-[10px] text-slate-400 font-medium">Display active tutor tooltips & live material tips inside panels.</p>
-                </div>
-                <button
-                  onClick={() => setState(s => ({ ...s, showArtisanTooltips: s.showArtisanTooltips !== false ? false : true }))}
-                  className={`w-11 h-6 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
-                    state.showArtisanTooltips !== false 
-                      ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                      : 'bg-slate-700/40 border-slate-600 flex justify-start'
-                  }`}
-                >
-                  <div className="w-4 h-4 bg-white rounded-full shadow-md" />
-                </button>
-              </div>
-
-              {/* Option 8: Tactile Haptics */}
-              <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/5">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-200 block">Tactile Haptic Feedback</label>
-                  <p className="text-[10px] text-slate-400">Subtle vibration feedback when painting beads on mobile devices.</p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Toggle Haptic Feedback"
-                  onClick={() => setState(s => ({ ...s, enableHaptics: !s.enableHaptics }))}
-                  className={`w-10 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
-                    state.enableHaptics
-                      ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                      : 'bg-slate-700/40 border-slate-600 flex justify-start'
-                  }`}
-                >
-                  <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
-                </button>
-              </div>
-
-              {/* Data Management */}
-              <div className="pt-3 border-t border-teal-900/40 space-y-3">
-                 <label className="text-xs uppercase font-extrabold text-blue-400 tracking-wider block">Data Management</label>
-
-                 <div className="flex gap-2">
-                   <button
-                     onClick={() => {
-                       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
-                       const dlAnchorElem = document.createElement('a');
-                       dlAnchorElem.setAttribute("href", dataStr);
-                       dlAnchorElem.setAttribute("download", `bead-wizard-backup-${new Date().toISOString().slice(0,10)}.json`);
-                       dlAnchorElem.click();
-                     }}
-                     className="flex-1 py-2 bg-blue-950/40 hover:bg-blue-900/60 border border-blue-900/50 rounded-lg text-xs font-bold text-blue-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
-                   >
-                     Export Backup
-                   </button>
-                   <button
-                     onClick={() => {
-                       const input = document.createElement('input');
-                       input.type = 'file';
-                       input.accept = '.json';
-                       input.onchange = (e: any) => {
-                         const file = e.target.files[0];
-                         if (file) {
-                           const reader = new FileReader();
-                           reader.onload = (ev) => {
-                             try {
-                               const imported = JSON.parse(ev.target?.result as string);
-                               if (imported && imported.gridData) {
-                                  setState(s => ({ ...s, ...imported }));
-                                  showToast('Successfully restored project backup!', 'success');
-                                  setSettingsPageOpen(false);
-                               } else {
-                                  showToast('Invalid backup file.', 'error');
-                               }
-                             } catch (err) {
-                               showToast('Error parsing backup file.', 'error');
-                             }
-                           };
-                           reader.readAsText(file);
-                         }
-                       };
-                       input.click();
-                     }}
-                     className="flex-1 py-2 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-900/50 rounded-lg text-xs font-bold text-emerald-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
-                   >
-                     Restore Backup
-                   </button>
-                 </div>
-
-                 <div className="pt-3 border-t border-red-900/40">
-                   {confirmFactoryReset ? (
-                     <div className="flex items-center gap-2">
-                       <button
-                         type="button"
-                         onClick={async () => {
-                           await clearOfflineDb();
-                           localStorage.clear();
-                           window.location.reload();
-                         }}
-                         className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer"
-                       >
-                         Confirm Erase All Local & IndexedDB Data
-                       </button>
-                       <button
-                         type="button"
-                         onClick={() => setConfirmFactoryReset(false)}
-                         className="px-3 py-2 bg-white/10 hover:bg-white/20 text-slate-200 rounded-lg text-xs font-bold cursor-pointer"
-                       >
-                         Cancel
-                       </button>
-                     </div>
-                   ) : (
-                     <button
-                       type="button"
-                       onClick={() => setConfirmFactoryReset(true)}
-                       className="w-full py-2 bg-red-950/40 hover:bg-red-900/60 border border-red-900/50 rounded-lg text-xs font-bold text-red-300 uppercase tracking-widest cursor-pointer transition-all"
-                     >
-                       Factory Reset Data
-                     </button>
-                   )}
-                 </div>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-black/30 border-t border-white/10 flex justify-end items-center gap-2">
-              <button
-                onClick={() => setSettingsPageOpen(false)}
-                className="px-4 py-2 bg-teal-500 hover:bg-teal-400 text-[#022a30] rounded-lg text-xs font-extrabold shadow-md cursor-pointer flex items-center gap-1.5 transition-all duration-150 active:scale-95 animate-pulse-subtle"
-              >
-                <Check size={14} />
-                <span>Save & Apply Settings</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Print View Layer */}
+      {/* Print & Export Overlay */}
       {printModeActive && (
-        <PatternPrintView state={state} onClose={() => setPrintModeActive(false)} />
+        <Suspense fallback={null}>
+          <PatternPrintView state={state} onClose={() => setPrintModeActive(false)} />
+        </Suspense>
       )}
     </div>
   );

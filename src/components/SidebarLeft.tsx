@@ -67,8 +67,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   const tubularTargetLength = state.tubularTargetLength !== undefined ? state.tubularTargetLength : 100.0;
   
   // Stored in mm
-  const flatTargetWidth = (state as any).flatTargetWidth !== undefined ? (state as any).flatTargetWidth : 50.0;
-  const flatTargetLength = (state as any).flatTargetLength !== undefined ? (state as any).flatTargetLength : 50.0;
+  const flatTargetWidth = state.flatTargetWidth !== undefined ? state.flatTargetWidth : 50.0;
+  const flatTargetLength = state.flatTargetLength !== undefined ? state.flatTargetLength : 50.0;
 
   const minSpacingBound = state.minSpacingBound !== undefined ? state.minSpacingBound : 0.2;
   const maxSpacingBound = state.maxSpacingBound !== undefined ? state.maxSpacingBound : 3.0;
@@ -187,7 +187,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
         ...s,
         flatTargetWidth: safeWidth,
         cols: calcCols
-      } as any;
+      };
     });
   };
 
@@ -199,7 +199,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
         ...s,
         flatTargetLength: safeLength,
         rows: calcRows
-      } as any;
+      };
     });
   };
 

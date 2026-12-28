@@ -100,6 +100,8 @@ export interface Project {
   color: string;
 }
 
+export type AppScreen = 'splash' | 'dashboard' | 'editor' | 'create' | 'develop' | 'library' | 'handbook' | 'make';
+
 export interface AppState {
   style: BeadingStyle;
   logicEngine: LogicEngine;
@@ -135,6 +137,8 @@ export interface AppState {
   tubularTargetType?: 'inner' | 'outer';
   tubularTargetDiameter?: number; // stored in mm
   tubularTargetLength?: number; // stored in mm
+  flatTargetWidth?: number; // target flat width in mm
+  flatTargetLength?: number; // target flat height in mm
   autoSaveInterval?: '30s' | '1m' | '5m' | 'manual';
   themePreference?: string;
   exportDpi?: '150' | '300';

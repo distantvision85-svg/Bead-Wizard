@@ -24,7 +24,7 @@ export default defineConfig(() => {
               urlPattern: ({ url }) => url.pathname.endsWith('bead-catalog.json'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'bead-wizard-catalog-v1.2.0',
+                cacheName: 'bead-wizard-catalog-v1.3.0',
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
@@ -53,6 +53,17 @@ export default defineConfig(() => {
         },
       }),
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom'],
+            'vendor-motion': ['motion/react'],
+            'vendor-icons': ['lucide-react'],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

@@ -202,7 +202,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
               ].map(motif => (
                 <button
                   key={motif.id}
-                  onClick={() => setActiveMotif(motif.id as any)}
+                  onClick={() => setActiveMotif(motif.id as 'stripes' | 'checkers' | 'center-diamond')}
                   className={`py-2 px-1 text-[11px] font-bold tracking-wide rounded-lg border text-center transition-all cursor-pointer ${
                     activeMotif === motif.id 
                       ? 'bg-teal-600/20 text-teal-200 border-teal-500/30 font-extrabold'

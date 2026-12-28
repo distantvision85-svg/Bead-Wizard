@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  getStitchLattice,
+  calculateLighterCaseWrap,
+  calculateRingWrap,
+  generateBeadCrochetStringingList,
+  generateCraftWordChart,
+  exportPatternToSvg,
+  indexToSymbol,
+} from '../src/utils/wrappingEngine';
+import {
+  srgbToLab,
+  deltaE2000,
+  matchHexToCatalogBead,
+  CatalogBead,
+} from '../src/data/beadCatalog';
+import { stampTextOntoGrid, shiftGridWrap } from '../src/utils/pixelFont';
+
+test('indexToSymbol generates unique colorblind-safe symbols beyond Z', () => {
+  assert.equal(indexToSymbol(0), 'A');
+  assert.equal(indexToSymbol(25), 'Z');
+  assert.equal(indexToSymbol(26), 'AA');
+  assert.equal(indexToSymbol(27), 'AB');
+});
+
+test('getStitchLattice returns physically accurate lattice for Peyote, Brick, and Bead Crochet', () => {
+  const peyote = getStitchLattice('Peyote Stitch (Flat)', 'Miyuki Delica 11/0');
+  assert.equal(peyote.offsetAxis, 'col-half-drop');
+  assert.equal(peyote.requiresEvenCols, true);
+  assert.ok(peyote.cellWidthMm > 1.0 && peyote.cellHeightMm > 1.0);
+
+  const brick = getStitchLattice('Brick Stitch', 'Miyuki Delica 11/0');
+  assert.equal(brick.offsetAxis, 'row-half-drop');
+
+  const crochet = getStitchLattice('Bead Crochet', 'Miyuki Round Seed 11/0');
+  assert.equal(crochet.offsetAxis, 'helical');
+  assert.equal(crochet.isCrochet, true);
+  assert.equal(crochet.isTubular, true);
+});
+
+test('calculateLighterCaseWrap computes seamless even-count BIC J6 sleeve', () => {
+  const bicResult = calculateLighterCaseWrap({
+    model: 'bic-j6',
+    material: 'Miyuki Delica 11/0',
+    style: 'Tubular Peyote (Even-Count)',
+  });
+  assert.equal(bicResult.cols % 2, 0, 'Even tubular peyote must enforce even column count');
+  assert.equal(bicResult.recommended3DGeometry, 'Stadium (Lighter)');
+  assert.ok(bicResult.rows >= 20, 'Lighter height should produce >= 20 rows');
+  assert.ok(bicResult.closureInstructions.length > 0);
+});
+
+test('calculateRingWrap computes US size 7 peyote ring band', () => {
+  const ring = calculateRingWrap({
+    sizeStandard: 'US',
+    sizeValue: 7,
+    bandWidthRows: 6,
+    material: 'Miyuki Delica 11/0',
+    style: 'Peyote Stitch (Flat)',
+  });
+  assert.equal(ring.rows, 6);
+  assert.equal(ring.recommended3DGeometry, 'Ring / Band');
+  assert.ok(ring.cols >= 30 && ring.cols <= 60);
+});
+
+test('generateBeadCrochetStringingList computes bead sequence and runs', () => {
+  const grid = ['#111111', '#222222', '#333333', '#444444'];
+  const seq = generateBeadCrochetStringingList(grid, 2, 2, {
+    '#111111': 'A',
+    '#222222': 'B',
+    '#333333': 'C',
+    '#444444': 'D',
+  });
+  assert.equal(seq.totalBeads, 4);
+  assert.equal(seq.sequence.length, 4);
+  assert.ok(seq.runs.length >= 1);
+});
+
+test('generateCraftWordChart computes RLE lines and +10% spare grams', () => {
+  const grid = [...Array(100).fill('#ef4444'), ...Array(100).fill('#3b82f6')];
+  const chart = generateCraftWordChart(grid, 20, 10, 'Peyote Stitch (Flat)', 'Miyuki Delica 11/0');
+  assert.equal(chart.legend.length, 2);
+  assert.ok(chart.legend[0].gramsWithSpare > chart.legend[0].grams);
+  assert.ok(chart.lines.length >= 2);
+});
+
+test('exportPatternToSvg emits valid standalone SVG markup', () => {
+  const svg = exportPatternToSvg(['#ef4444', '#3b82f6', '#ffffff', '#111827'], 2, 2, 'Loom Weaving', 'Miyuki Delica 11/0');
+  assert.ok(svg.startsWith('<svg '));
+  assert.ok(svg.includes('</svg>'));
+});
+
+test('CIEDE2000 deltaE2000 and catalog matching rank exact matches at deltaE ~ 0', () => {
+  const labBlack = srgbToLab(17, 17, 17);
+  const labWhite = srgbToLab(255, 255, 255);
+  assert.equal(deltaE2000(labBlack, labBlack), 0);
+  assert.ok(deltaE2000(labBlack, labWhite) > 50);
+
+  const mockCatalog: CatalogBead[] = [
+    {
+      id: 'miyuki-delica-11-0-DB0010',
+      brand: 'Miyuki',
+      line: 'Delica',
+      size: '11/0',
+      code: 'DB-0010',
+      name: 'Opaque Black',
+      hex: '#111111',
+      lab: labBlack,
+      finish: 'opaque',
+      odMm: 1.6,
+      lenMm: 1.3,
+      holeMm: 0.8,
+      holes: 1,
+      bpg: 200,
+      durability: [1, 1, 1],
+      discontinued: false,
+    },
+    {
+      id: 'miyuki-delica-11-0-DB0200',
+      brand: 'Miyuki',
+      line: 'Delica',
+      size: '11/0',
+      code: 'DB-0200',
+      name: 'Opaque White',
+      hex: '#ffffff',
+      lab: labWhite,
+      finish: 'opaque',
+      odMm: 1.6,
+      lenMm: 1.3,
+      holeMm: 0.8,
+      holes: 1,
+      bpg: 200,
+      durability: [1, 1, 1],
+      discontinued: false,
+    },
+  ];
+
+  const match = matchHexToCatalogBead('#121212', mockCatalog);
+  assert.ok(match);
+  assert.equal(match.bead.code, 'DB-0010');
+  assert.ok(match.deltaE < 2.0);
+});
+
+test('pixelFont stampTextOntoGrid stamps glyphs and shiftGridWrap is lossless', () => {
+  const empty = Array(20 * 10).fill('rgba(255,255,255,0.05)');
+  const stamped = stampTextOntoGrid(empty, 20, 10, 'HI', '#ff0000');
+  const paintedCount = stamped.filter((c) => c === '#ff0000').length;
+  assert.ok(paintedCount > 10, 'Stamping HI should paint glyph pixels');
+
+  const shiftedRight = shiftGridWrap(stamped, 20, 10, 3, -2);
+  const restored = shiftGridWrap(shiftedRight, 20, 10, -3, 2);
+  assert.deepEqual(restored, stamped, 'Wrap-around shift and inverse shift must be lossless');
+});
