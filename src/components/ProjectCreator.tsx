@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
-import { AppState, BeadingStyle, BeadMaterial, BEAD_SPECS } from '../types';
-import { 
-  Sparkles, 
-  FolderPlus, 
-  Grid, 
-  Eye, 
-  Compass, 
-  Check, 
-  Image as ImageIcon,
-  ChevronDown,
-  ChevronUp
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BeadMaterial, BeadingStyle, BEAD_SPECS, SimulationGeometryMode } from '../types';
+import { checkMaterialCompatibility } from '../beadHandbook';
+import {
+  calculateCabochonBezel,
+  calculateChokerOrBraceletWrap,
+  calculateLighterCaseWrap,
+  calculateRingWrap,
+  WrappedFormResult,
+} from '../utils/wrappingEngine';
+import { Sparkles, Check, AlertTriangle, Layers, Compass, Flame, Circle, Gem } from 'lucide-react';
 
 interface ProjectCreatorProps {
   onCreate: (config: {
@@ -22,334 +20,517 @@ interface ProjectCreatorProps {
     bgColor: string;
     seedWithPattern: 'blank' | 'checkers' | 'stripes' | 'center-diamond';
     isCrochet: boolean;
+    simulationGeometry?: SimulationGeometryMode;
+    targetFormLabel?: string;
+    closureInstructions?: string[];
   }) => void;
   dashboardTheme?: string;
 }
 
-const PRESET_CATEGORIES = [
-  {
-    category: "Bracelets & Cuffs",
-    items: [
-      { name: 'Slender Ring Band', cols: 6, rows: 22, desc: 'Ultra-slender grid for rapid custom ring wraps.' },
-      { name: 'Artisan Wrist Bracelet', cols: 14, rows: 80, desc: 'Proportional aspect-ratio optimized for standard bracelets.' },
-      { name: 'Thick Loom Cuff', cols: 32, rows: 45, desc: 'Wide parallel warp canvas for intricate graphic weaving.' },
-    ]
-  },
-  {
-    category: "Lighter Cases",
-    items: [
-      { name: 'Mini Lighter Case', cols: 40, rows: 60, desc: 'Wrap for a standard mini lighter in peyote. Fits right around the barrel.' },
-      { name: 'Classic Lighter Case', cols: 60, rows: 85, desc: 'Full case design for a standard classic lighter (e.g. BIC).' },
-      { name: 'Round Lighter Case', cols: 48, rows: 72, desc: 'Tubular peyote case dimensions for round lighters (e.g. Clipper).' }
-    ]
-  },
-  {
-    category: "Amulets & Tapestries",
-    items: [
-      { name: 'Woodland Amulet Purse', cols: 45, rows: 55, desc: 'Rich high-resolution grid perfect for mini tapestries or amulet bags.' },
-      { name: 'Custom Square Coaster', cols: 30, rows: 30, desc: 'Symmetric vertical and horizontal coordinates for point-to-point flat squares.' },
-    ]
-  },
-  {
-    category: "Earrings & Pendants",
-    items: [
-      { name: 'Fringe Diamond Earring', cols: 11, rows: 22, desc: 'Diamond point start with wide fringe cascade base.' },
-      { name: 'Brick Stitch Triangle', cols: 15, rows: 15, desc: 'Decreasing brick stitch ideal for small geometric earrings.' },
-    ]
-  },
-  {
-    category: "Tubular & Ropes",
-    items: [
-      { name: 'Slender Crochet Rope', cols: 6, rows: 100, desc: '6-around continuous spiral rope.' },
-      { name: 'Medium Bangle', cols: 12, rows: 150, desc: 'Thicker tubular bangle circumference.' },
-    ]
-  }
+type TargetFormTab = 'lighter' | 'ring' | 'choker' | 'crochet' | 'bezel' | 'custom';
+
+const ALL_STYLES: BeadingStyle[] = [
+  'Tubular Peyote (Even-Count)',
+  'Tubular Peyote (Odd Spiral)',
+  'Peyote Stitch (Flat)',
+  'Peyote Stitch (Odd-Count Flat)',
+  'Peyote Stitch (Two-Drop)',
+  'Circular Peyote',
+  'Cellini Spiral',
+  'Bead Crochet',
+  'Crochet Tube (6-around)',
+  'Tubular Crochet (Cobra Stitch)',
+  'Bead Crochet (Single Crochet Flat/Tube)',
+  'Brick Stitch',
+  'Tubular Brick Stitch',
+  'Shaped Brick Stitch',
+  'Herringbone',
+  'Tubular Herringbone',
+  'Twisted Herringbone',
+  'Right-Angle Weave (RAW)',
+  'Cubic RAW (CRAW)',
+  'Prismatic RAW (PRAW)',
+  'Square Stitch',
+  'Ladder Stitch',
+  'Loom Weaving',
+  'No-Warp-Ends Loom (Mirrix)',
+  'Netting (Flat & Tubular)',
+  'Huichol Netting',
+  'Spiral Rope',
+  'Russian Spiral',
+  'Dutch Spiral',
+  'St. Petersburg Chain',
+  'Daisy Chain',
+  'Kumihimo (8/16-Warp)',
+  'Bead Embroidery & Peyote Bezel',
+  'Stringing & Wirework',
 ];
 
+const ALL_MATERIALS = Object.keys(BEAD_SPECS) as BeadMaterial[];
+
 export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
-  const [name, setName] = useState('My Masterpiece');
-  const [style, setStyle] = useState<BeadingStyle>('Peyote Stitch (Flat)');
+  const [name, setName] = useState('Custom Wrapped Project');
+  const [formTab, setFormTab] = useState<TargetFormTab>('lighter');
+  const [style, setStyle] = useState<BeadingStyle>('Tubular Peyote (Even-Count)');
   const [material, setMaterial] = useState<BeadMaterial>('Miyuki Delica 11/0');
-  const [cols, setCols] = useState(30);
-  const [rows, setRows] = useState(20);
-  const [bgColor, setBgColor] = useState('rgba(255,255,255,0.05)');
-  const [seedPattern, setSeedPattern] = useState<'blank' | 'checkers' | 'stripes' | 'center-diamond'>('blank');
-  const [openPresetCategory, setOpenPresetCategory] = useState<string | null>('Bracelets & Cuffs');
+  const [seedPattern, setSeedPattern] = useState<'blank' | 'checkers' | 'stripes' | 'center-diamond'>('stripes');
 
-  const beadingStyles: BeadingStyle[] = [
-    'Peyote Stitch (Flat)',
-    'Brick Stitch',
-    'Square Stitch',
-    'Herringbone',
-    'Crochet Tube (6-around)',
-    'Tubular Crochet (Cobra Stitch)',
-    'Loom Weaving'
-  ];
+  // Lighter parameters
+  const [lighterModel, setLighterModel] = useState<'bic-j6' | 'bic-j5' | 'clipper' | 'custom'>('bic-j6');
+  const [lighterW, setLighterW] = useState(25);
+  const [lighterT, setLighterT] = useState(14);
+  const [lighterH, setLighterH] = useState(60);
 
-  const beadMaterials: BeadMaterial[] = [
-    'Miyuki Delica 15/0',
-    'Miyuki Delica 11/0',
-    'Miyuki Delica 10/0',
-    'Miyuki Delica 8/0',
-    'Miyuki Round Seed 15/0',
-    'Miyuki Round Seed 11/0',
-    'Miyuki Round Seed 8/0',
-    'Miyuki Round Seed 6/0',
-    'Toho Treasures 11/0',
-    'Toho Aiko 11/0',
-    'Toho Round Seed 15/0',
-    'Toho Round Seed 11/0',
-    'Preciosa Ornela 11/0',
-    'Miyuki Tila 5x5mm',
-    'Miyuki Bugle 3mm',
-    'Charlotte Cut 13/0'
-  ];
+  // Ring parameters
+  const [ringStd, setRingStd] = useState<'US' | 'EU'>('US');
+  const [ringSize, setRingSize] = useState(7);
+  const [ringBandRows, setRingBandRows] = useState(8);
 
-  // Auto-set optimal columns & rows when selecting material if not custom edited
-  const handleMaterialChange = (newMat: BeadMaterial) => {
-    setMaterial(newMat);
-    const spec = BEAD_SPECS[newMat];
-    if (spec) {
-      setCols(spec.defaultCols);
-      setRows(spec.defaultRows);
+  // Choker / Bracelet parameters
+  const [bandPreset, setBandPreset] = useState<'collar' | 'choker' | 'princess' | 'bracelet' | 'custom'>('choker');
+  const [bandClaspMm, setBandClaspMm] = useState(18);
+  const [bandWidthBeads, setBandWidthBeads] = useState(12);
+  const [bandCustomLen, setBandCustomLen] = useState(380);
+
+  // Bead Crochet Rope parameters
+  const [crochetAround, setCrochetAround] = useState(8);
+  const [crochetLengthMm, setCrochetLengthMm] = useState(190);
+
+  // Cabochon Bezel parameters
+  const [cabDiameterMm, setCabDiameterMm] = useState(14);
+
+  // Custom flat parameters
+  const [customCols, setCustomCols] = useState(30);
+  const [customRows, setCustomRows] = useState(24);
+
+  const computedWrap: WrappedFormResult = useMemo(() => {
+    if (formTab === 'lighter') {
+      return calculateLighterCaseWrap({
+        model: lighterModel,
+        customWidthMm: lighterW,
+        customThicknessMm: lighterT,
+        customHeightMm: lighterH,
+        material,
+        style,
+      });
     }
+    if (formTab === 'ring') {
+      return calculateRingWrap({
+        sizeStandard: ringStd,
+        sizeValue: ringSize,
+        bandWidthRows: ringBandRows,
+        material,
+        style,
+      });
+    }
+    if (formTab === 'choker') {
+      return calculateChokerOrBraceletWrap({
+        preset: bandPreset,
+        totalLengthMm: bandPreset === 'custom' ? bandCustomLen : undefined,
+        claspAllowanceMm: bandClaspMm,
+        bandWidthBeads,
+        material,
+        style,
+      });
+    }
+    if (formTab === 'crochet') {
+      return calculateChokerOrBraceletWrap({
+        preset: 'custom',
+        totalLengthMm: crochetLengthMm,
+        claspAllowanceMm: 20,
+        bandWidthBeads: crochetAround,
+        material,
+        style: style.toLowerCase().includes('crochet') ? style : 'Bead Crochet',
+      });
+    }
+    if (formTab === 'bezel') {
+      return calculateCabochonBezel({ diameterMm: cabDiameterMm, material });
+    }
+    const spec = BEAD_SPECS[material];
+    return {
+      formId: 'custom-flat',
+      label: 'Custom Flat Grid',
+      cols: customCols,
+      rows: customRows,
+      physicalWidthMm: parseFloat((customCols * spec.heightMm).toFixed(1)),
+      physicalHeightMm: parseFloat((customRows * spec.widthMm).toFixed(1)),
+      innerPerimeterMm: 0,
+      neutralPerimeterMm: 0,
+      seamStatus: 'flat-open',
+      seamNote: `Custom ${customCols} × ${customRows} flat pattern in ${material}.`,
+      closureInstructions: [],
+      recommended3DGeometry: 'Flat Roll',
+    };
+  }, [
+    formTab,
+    lighterModel,
+    lighterW,
+    lighterT,
+    lighterH,
+    ringStd,
+    ringSize,
+    ringBandRows,
+    bandPreset,
+    bandClaspMm,
+    bandWidthBeads,
+    bandCustomLen,
+    crochetAround,
+    crochetLengthMm,
+    cabDiameterMm,
+    customCols,
+    customRows,
+    material,
+    style,
+  ]);
+
+  const compatWarnings = useMemo(() => checkMaterialCompatibility(material, style), [material, style]);
+
+  const handleTabSwitch = (next: TargetFormTab) => {
+    setFormTab(next);
+    if (next === 'lighter') setStyle('Tubular Peyote (Even-Count)');
+    if (next === 'ring') setStyle('Peyote Stitch (Flat)');
+    if (next === 'choker') setStyle('Peyote Stitch (Flat)');
+    if (next === 'crochet') setStyle('Bead Crochet');
+    if (next === 'bezel') setStyle('Bead Embroidery & Peyote Bezel');
   };
 
-  const loadPreset = (presetCols: number, presetRows: number) => {
-    setCols(presetCols);
-    setRows(presetRows);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLaunch = () => {
+    const activeStyle =
+      formTab === 'crochet' && !style.toLowerCase().includes('crochet') ? 'Bead Crochet' : style;
     onCreate({
-      name,
-      style,
+      name: name.trim() || computedWrap.label,
+      style: activeStyle,
       material,
-      cols,
-      rows,
-      bgColor,
+      cols: computedWrap.cols,
+      rows: computedWrap.rows,
+      bgColor: 'rgba(255,255,255,0.05)',
       seedWithPattern: seedPattern,
-      isCrochet: style.includes('Crochet') || style.includes('Tube')
+      isCrochet: activeStyle.toLowerCase().includes('crochet') || activeStyle.toLowerCase().includes('cobra'),
+      simulationGeometry: computedWrap.recommended3DGeometry,
+      targetFormLabel: computedWrap.label,
+      closureInstructions: computedWrap.closureInstructions,
     });
   };
 
-  const totalBeadsCount = cols * rows;
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 text-white select-none">
-      
-      {/* Title block */}
-      <div className="flex items-center gap-2.5">
-        <FolderPlus className="text-teal-400" size={20} />
+    <div className="max-w-5xl mx-auto space-y-5 text-white pb-10">
+      <div className="bg-[#0b1c1e]/80 border border-white/10 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold tracking-tight">Project Creation</h2>
-          <p className="text-xs text-slate-400">Establish your physical stitch characteristics and thread count constraints below</p>
+          <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
+            <Compass className="text-teal-400" size={20} />
+            Flat-to-3D Parametric Pattern Pipeline
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">
+            Calculate exact bead counts with radial thickness compensation, seam parity verification, and 3D wrap geometry.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: 'lighter', label: 'Lighter Case', icon: Flame },
+              { id: 'ring', label: 'Ring', icon: Circle },
+              { id: 'choker', label: 'Choker / Bracelet', icon: Layers },
+              { id: 'crochet', label: 'Bead Crochet Rope', icon: Sparkles },
+              { id: 'bezel', label: 'Cabochon Bezel', icon: Gem },
+              { id: 'custom', label: 'Custom Flat', icon: Compass },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => handleTabSwitch(id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                formTab === id
+                  ? 'bg-teal-500/20 border-teal-400/50 text-teal-200'
+                  : 'bg-black/30 border-white/10 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <Icon size={13} />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Essential Configuration Inputs (7 columns) */}
-        <div className="lg:col-span-7 bg-[#161439]/40 border border-white/10 p-5 rounded-2xl space-y-5">
-          
-          {/* Project Name */}
-          <div className="space-y-1.5">
-            <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Project Narrative Title</label>
-            <input 
-              type="text" 
-              required
-              value={name} 
-              onChange={(e) => setName(e.target.value)}
-              className="w-full bg-black/40 border border-white/10 focus:border-teal-500/50 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all"
-              placeholder="e.g. Wixárika Sun Pendant, Sacred Spiral Bangle..."
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Stitching Method style */}
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Weaving Stitch Style</label>
-              <select
-                value={style}
-                onChange={(e) => setStyle(e.target.value as BeadingStyle)}
-                className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none cursor-pointer"
-              >
-                {beadingStyles.map(st => (
-                  <option key={st} value={st} className="bg-[#031d20]">{st}</option>
-                ))}
-              </select>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Controls */}
+        <div className="lg:col-span-7 bg-[#0b1c1e]/75 border border-white/10 rounded-2xl p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] uppercase font-bold text-teal-300 block mb-1">Project Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full bg-black/30 border border-white/15 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-teal-400"
+              />
             </div>
-
-            {/* Cylinder Bead Material selection */}
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Bead Material Standard</label>
+            <div>
+              <label className="text-[11px] uppercase font-bold text-teal-300 block mb-1">Bead Material</label>
               <select
                 value={material}
-                onChange={(e) => handleMaterialChange(e.target.value as BeadMaterial)}
-                className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none cursor-pointer"
+                onChange={(e) => setMaterial(e.target.value as BeadMaterial)}
+                className="w-full bg-black/30 border border-white/15 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-teal-400"
               >
-                {beadMaterials.map(mat => (
-                  <option key={mat} value={mat} className="bg-[#031d20]">{mat}</option>
+                {ALL_MATERIALS.map((m) => (
+                  <option key={m} value={m} className="bg-[#052326]">
+                    {m} ({BEAD_SPECS[m].widthMm}×{BEAD_SPECS[m].heightMm}mm)
+                  </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Grid Dimension sliders */}
-          <div className="p-4 bg-black/20 rounded-xl border border-white/5 space-y-4">
-            <div className="text-[11px] font-extrabold text-slate-400 tracking-wider uppercase mb-1">Canvas Resolution Limits</div>
-            
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs text-slate-350">
-                  <span>Columns (Weft Width)</span>
-                  <span className="font-mono text-teal-300 font-bold">{cols} beads</span>
-                </div>
-                <input 
-                  type="range" 
-                  min={style.includes('Crochet') || style.includes('Tube') ? "4" : "5"}
-                  max="200"
-                  value={cols} 
-                  onChange={(e) => setCols(parseInt(e.target.value))}
-                  className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs text-slate-350">
-                  <span>Rows (Warp Length)</span>
-                  <span className="font-mono text-teal-300 font-bold">{rows} beads</span>
-                </div>
-                <input 
-                  type="range" 
-                  min="5" 
-                  max="400"
-                  value={rows} 
-                  onChange={(e) => setRows(parseInt(e.target.value))}
-                  className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
-                />
-              </div>
-            </div>
+          <div>
+            <label className="text-[11px] uppercase font-bold text-teal-300 block mb-1">Stitch / Construction Method</label>
+            <select
+              value={style}
+              onChange={(e) => setStyle(e.target.value as BeadingStyle)}
+              className="w-full bg-black/30 border border-white/15 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-teal-400"
+            >
+              {ALL_STYLES.map((st) => (
+                <option key={st} value={st} className="bg-[#052326]">
+                  {st}
+                </option>
+              ))}
+            </select>
           </div>
 
-          {/* Core Seed Fill pattern choices */}
-          <div className="space-y-1.5">
-            <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Initial Canvas Setup</label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {[
-                { id: 'blank', label: 'Blank Void' },
-                { id: 'checkers', label: 'Checkerboard' },
-                { id: 'stripes', label: 'Zebra Stripes' },
-                { id: 'center-diamond', label: 'Diamond Motif' },
-              ].map(pat => (
+          {/* Form-Specific Parametric Inputs */}
+          {formTab === 'lighter' && (
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4 space-y-3">
+              <div className="text-xs font-bold text-teal-300 uppercase">Lighter Case Cross-Section (Stadium Formula)</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(
+                  [
+                    { id: 'bic-j6', label: 'BIC J6 Maxi' },
+                    { id: 'bic-j5', label: 'BIC J5 Mini' },
+                    { id: 'clipper', label: 'Clipper Round' },
+                    { id: 'custom', label: 'Custom Oval' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setLighterModel(m.id)}
+                    className={`py-2 px-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      lighterModel === m.id
+                        ? 'bg-teal-500/20 border-teal-400 text-teal-200'
+                        : 'bg-black/30 border-white/10 text-slate-300'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              {lighterModel === 'custom' && (
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div>
+                    <label className="text-[10px] text-slate-400 block">Width W (mm)</label>
+                    <input type="number" value={lighterW} onChange={(e) => setLighterW(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-400 block">Thickness T (mm)</label>
+                    <input type="number" value={lighterT} onChange={(e) => setLighterT(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-400 block">Sleeve H (mm)</label>
+                    <input type="number" value={lighterH} onChange={(e) => setLighterH(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {formTab === 'ring' && (
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4 grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Standard</label>
+                <select value={ringStd} onChange={(e) => { const v = e.target.value as 'US' | 'EU'; setRingStd(v); setRingSize(v === 'US' ? 7 : 54); }} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs">
+                  <option value="US" className="bg-[#052326]">US / Canada</option>
+                  <option value="EU" className="bg-[#052326]">EU (ISO 8653)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Size ({ringStd})</label>
+                <input type="number" step="0.5" min={ringStd === 'US' ? 4 : 44} max={ringStd === 'US' ? 14 : 72} value={ringSize} onChange={(e) => setRingSize(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Band Width (rows)</label>
+                <input type="number" min={4} max={24} value={ringBandRows} onChange={(e) => setRingBandRows(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+              </div>
+            </div>
+          )}
+
+          {formTab === 'choker' && (
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4 space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                {(['collar', 'choker', 'princess', 'bracelet', 'custom'] as const).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setBandPreset(p)}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-semibold capitalize border cursor-pointer ${
+                      bandPreset === p
+                        ? 'bg-teal-500/20 border-teal-400 text-teal-200'
+                        : 'bg-black/30 border-white/10 text-slate-300'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {bandPreset === 'custom' && (
+                  <div>
+                    <label className="text-[10px] text-slate-400 block">Length (mm)</label>
+                    <input type="number" value={bandCustomLen} onChange={(e) => setBandCustomLen(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                  </div>
+                )}
+                <div>
+                  <label className="text-[10px] text-slate-400 block">Clasp Allowance (mm)</label>
+                  <input type="number" value={bandClaspMm} onChange={(e) => setBandClaspMm(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-400 block">Band Width (beads)</label>
+                  <input type="number" min={4} max={40} value={bandWidthBeads} onChange={(e) => setBandWidthBeads(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {formTab === 'crochet' && (
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4 grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Circumference (beads around)</label>
+                <input type="number" min={4} max={24} value={crochetAround} onChange={(e) => setCrochetAround(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Rope Length (mm)</label>
+                <input type="number" min={60} max={900} value={crochetLengthMm} onChange={(e) => setCrochetLengthMm(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+              </div>
+            </div>
+          )}
+
+          {formTab === 'bezel' && (
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4">
+              <label className="text-[10px] text-slate-400 uppercase block mb-1">Round Cabochon / Rivoli Diameter (mm)</label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {[10, 12, 14, 16, 18, 25, 27, 30].map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => setCabDiameterMm(d)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono border cursor-pointer ${
+                      cabDiameterMm === d ? 'bg-teal-500/20 border-teal-400 text-teal-200' : 'bg-black/30 border-white/10 text-slate-300'
+                    }`}
+                  >
+                    {d}mm
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {formTab === 'custom' && (
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4 grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Columns (Width)</label>
+                <input type="number" min={4} max={120} value={customCols} onChange={(e) => setCustomCols(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 uppercase block mb-1">Rows (Height)</label>
+                <input type="number" min={4} max={240} value={customRows} onChange={(e) => setCustomRows(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="text-[11px] uppercase font-bold text-teal-300 block mb-1.5">Starter Seed Pattern</label>
+            <div className="grid grid-cols-4 gap-2">
+              {(['blank', 'stripes', 'checkers', 'center-diamond'] as const).map((sp) => (
                 <button
-                  type="button"
-                  key={pat.id}
-                  onClick={() => setSeedPattern(pat.id as any)}
-                  className={`py-2 px-1 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
-                    seedPattern === pat.id
-                      ? 'bg-teal-600/20 text-teal-200 border-teal-500/35 font-extrabold'
-                      : 'bg-black/20 border-white/5 text-slate-400 hover:text-white'
+                  key={sp}
+                  onClick={() => setSeedPattern(sp)}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold capitalize border cursor-pointer ${
+                    seedPattern === sp
+                      ? 'bg-teal-500/20 border-teal-400 text-teal-200'
+                      : 'bg-black/25 border-white/10 text-slate-400'
                   }`}
                 >
-                  {pat.label}
+                  {sp.replace('-', ' ')}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Submit bar */}
-          <div className="pt-4 border-t border-white/5">
-            <button
-              type="submit"
-              className="w-full py-3 bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-400 hover:to-cyan-500 text-[#031d20] text-xs font-black tracking-widest uppercase rounded-xl transition-all shadow-[0_4px_15px_rgba(20, 184, 166, 0.3)] hover:shadow-[0_4px_25px_rgba(20, 184, 166, 0.45)] flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-            >
-              <Sparkles size={14} className="animate-pulse" />
-              <span>Instantiate Project in Craft-Studio</span>
-            </button>
-          </div>
-
-        </div>
-
-        {/* Right Column: Interactive Blueprints Spec (5 columns) */}
-        <div className="lg:col-span-5 space-y-6">
-          
-          {/* Canvas presets */}
-          <div className="bg-[#0b1c1e]/65 border border-white/10 p-5 rounded-2xl space-y-4">
-            <div className="flex items-center gap-1.5">
-              <Grid className="text-teal-400" size={16} />
-              <h3 className="font-bold text-sm text-white">Quick Canvas Presets</h3>
-            </div>
-            
-            <div className="space-y-3">
-              {PRESET_CATEGORIES.map(category => (
-                <div key={category.category} className="border border-white/5 rounded-xl overflow-hidden bg-black/20">
-                  <button 
-                    type="button"
-                    onClick={() => setOpenPresetCategory(openPresetCategory === category.category ? null : category.category)}
-                    className="w-full flex items-center justify-between p-3 bg-white/5 hover:bg-white/10 transition-colors text-left"
-                  >
-                    <span className="text-sm font-bold text-slate-200">{category.category}</span>
-                    {openPresetCategory === category.category ? <ChevronUp size={16} className="text-teal-400" /> : <ChevronDown size={16} className="text-slate-500" />}
-                  </button>
-                  
-                  {openPresetCategory === category.category && (
-                    <div className="p-2 space-y-2 bg-black/40">
-                      {category.items.map(pres => (
-                        <div 
-                          key={pres.name}
-                          onClick={() => loadPreset(pres.cols, pres.rows)}
-                          className="bg-black/25 hover:bg-teal-950/30 border border-white/5 hover:border-teal-500/30 p-3 rounded-lg cursor-pointer transition-all flex items-center justify-between gap-3 text-left"
-                        >
-                          <div className="space-y-1">
-                            <strong className="text-xs text-white block font-bold group-hover:text-teal-300">{pres.name}</strong>
-                            <span className="text-[10px] text-slate-400 block font-normal leading-relaxed">{pres.desc}</span>
-                          </div>
-                          <span className="font-mono text-[10px] bg-teal-500/15 py-1 px-2 rounded border border-teal-500/20 text-teal-300 font-bold shrink-0">
-                            {pres.cols} x {pres.rows}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+          {compatWarnings.length > 0 && (
+            <div className="bg-amber-950/35 border border-amber-500/30 rounded-xl p-3 space-y-1">
+              {compatWarnings.map((w, i) => (
+                <div key={i} className="text-xs text-amber-200 flex items-start gap-2">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                  <span>{w}</span>
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Physical specs readout HUD */}
-          <div className="bg-gradient-to-tr from-[#13112d]/75 to-[#1a1744]/75 border border-white/10 p-5 rounded-2xl space-y-3.5">
-            <div className="text-[10px] font-extrabold text-[#93c5fd] tracking-widest uppercase">Physical Blueprint Summary</div>
-            
-            <div className="space-y-2 text-xs font-mono text-slate-350">
-              <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                <span>Total Seed Beads:</span>
-                <span className="text-white font-bold">{totalBeadsCount.toLocaleString()} Beads</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                <span>Peyote Alignment Rows:</span>
-                <span className="text-white font-bold">{rows} Rows</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                <span>Average Stitch Width:</span>
-                <span className="text-white font-bold">{(cols * (BEAD_SPECS[material]?.size || 1.6)).toFixed(1)} mm</span>
-              </div>
-              <div className="flex justify-between py-1">
-                <span>Total Grid Cells:</span>
-                <span className="text-white font-bold">{(cols * rows).toLocaleString()} coordinates</span>
-              </div>
-            </div>
-
-            <div className="text-[10px] text-slate-450 italic leading-relaxed pt-2 border-t border-white/5">
-              Note: This workspace models cylindrical weft-lay tolerances. Live thread lengths are calculated and ready for export on project completion.
-            </div>
-          </div>
-
+          )}
         </div>
 
-      </div>
+        {/* Right Computed Blueprint Summary */}
+        <div className="lg:col-span-5 bg-[#0b1c1e]/85 border border-teal-500/25 rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-4">
+            <div>
+              <span className="text-[10px] uppercase tracking-wider font-bold text-teal-400">
+                Computed Flat-to-3D Blueprint
+              </span>
+              <h3 className="text-lg font-bold text-white mt-0.5">{computedWrap.label}</h3>
+            </div>
 
-    </form>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="bg-black/30 border border-white/10 rounded-xl p-3">
+                <div className="text-[10px] text-slate-400 uppercase">Grid Dimensions</div>
+                <div className="text-base font-mono font-bold text-teal-300">
+                  {computedWrap.cols} × {computedWrap.rows}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  {(computedWrap.cols * computedWrap.rows).toLocaleString()} beads total
+                </div>
+              </div>
+              <div className="bg-black/30 border border-white/10 rounded-xl p-3">
+                <div className="text-[10px] text-slate-400 uppercase">Physical Size</div>
+                <div className="text-base font-mono font-bold text-white">
+                  {computedWrap.physicalWidthMm} × {computedWrap.physicalHeightMm} mm
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  3D Mode: {computedWrap.recommended3DGeometry}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-teal-950/30 border border-teal-500/25 rounded-xl p-3 text-xs text-teal-100">
+              <div className="font-bold text-teal-300 uppercase text-[10px] mb-1">Seam & Neutral-Axis Fit</div>
+              {computedWrap.seamNote}
+            </div>
+
+            {computedWrap.closureInstructions.length > 0 && (
+              <div className="bg-black/25 border border-white/10 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-slate-300 uppercase text-[10px]">
+                  3D Shaping & Closure Schedule
+                </div>
+                <ol className="text-xs text-slate-300 space-y-1 list-decimal list-inside leading-relaxed">
+                  {computedWrap.closureInstructions.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={handleLaunch}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all"
+          >
+            <Check size={16} />
+            Create Wrapped Pattern in Studio
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };

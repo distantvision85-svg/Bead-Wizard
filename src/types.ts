@@ -1,6 +1,54 @@
-export type BeadingStyle = 'Peyote Stitch (Flat)' | 'Brick Stitch' | 'Square Stitch' | 'Herringbone' | 'Crochet Tube (6-around)' | 'Tubular Crochet (Cobra Stitch)' | 'Loom Weaving' | 'Bead Crochet';
-export type LogicEngine = 'K-Means Clustering (Precise)' | 'Edge Awareness' | 'Perceptual Mapping';
-export type BeadMaterial = 
+export type BeadingStyle =
+  // Core Off-Loom Peyote Family
+  | 'Peyote Stitch (Flat)'
+  | 'Peyote Stitch (Odd-Count Flat)'
+  | 'Peyote Stitch (Two-Drop)'
+  | 'Tubular Peyote (Even-Count)'
+  | 'Tubular Peyote (Odd Spiral)'
+  | 'Circular Peyote'
+  | 'Cellini Spiral'
+  // Brick / Comanche Family
+  | 'Brick Stitch'
+  | 'Tubular Brick Stitch'
+  | 'Shaped Brick Stitch'
+  // Herringbone / Ndebele Family
+  | 'Herringbone'
+  | 'Tubular Herringbone'
+  | 'Twisted Herringbone'
+  // Right-Angle Weave Family
+  | 'Right-Angle Weave (RAW)'
+  | 'Cubic RAW (CRAW)'
+  | 'Prismatic RAW (PRAW)'
+  // Orthogonal & Foundation Stitches
+  | 'Square Stitch'
+  | 'Ladder Stitch'
+  | 'Loom Weaving'
+  | 'No-Warp-Ends Loom (Mirrix)'
+  // Netting & Spiral Ropes
+  | 'Netting (Flat & Tubular)'
+  | 'Huichol Netting'
+  | 'Spiral Rope'
+  | 'Russian Spiral'
+  | 'Dutch Spiral'
+  | 'St. Petersburg Chain'
+  | 'Daisy Chain'
+  // Fiber-Bead Hybrids
+  | 'Bead Crochet'
+  | 'Crochet Tube (6-around)'
+  | 'Tubular Crochet (Cobra Stitch)'
+  | 'Bead Crochet (Single Crochet Flat/Tube)'
+  | 'Kumihimo (8/16-Warp)'
+  // Bead Embroidery & Stringing
+  | 'Bead Embroidery & Peyote Bezel'
+  | 'Stringing & Wirework';
+
+export type LogicEngine =
+  | 'CIEDE2000 Perceptual (Catalog)'
+  | 'K-Means Clustering (Precise)'
+  | 'Edge Awareness'
+  | 'Perceptual Mapping';
+
+export type BeadMaterial =
   | 'Miyuki Delica 15/0'
   | 'Miyuki Delica 11/0'
   | 'Miyuki Delica 10/0'
@@ -11,6 +59,7 @@ export type BeadMaterial =
   | 'Miyuki Round Seed 6/0'
   | 'Toho Treasures 11/0'
   | 'Toho Aiko 11/0'
+  | 'Toho Demi-Round 11/0'
   | 'Toho Round Seed 15/0'
   | 'Toho Round Seed 11/0'
   | 'Toho Round Seed 8/0'
@@ -22,11 +71,26 @@ export type BeadMaterial =
   | 'Preciosa Ornela 6/0'
   | 'Miyuki Tila 5x5mm'
   | 'Miyuki Half Tila'
+  | 'Miyuki Quarter Tila'
   | 'Miyuki Bugle 3mm'
   | 'Miyuki Bugle 6mm'
+  | 'Matubo SuperDuo 2.5x5mm'
+  | 'Matubo MiniDuo 2x4mm'
+  | 'Matubo GemDuo 8x5mm'
+  | 'CzechMates Tile 6x6mm'
+  | 'Preciosa Bicone 4mm'
   | 'Charlotte Cut 13/0'
   | 'Charlotte Cut 15/0';
-export type StitchType = 'Full Wrap' | 'Half Stitch' | 'Picot Edge';
+
+export type StitchType = 'Full Wrap' | 'Half Stitch' | 'Picot Edge' | 'Zip-Up Seam' | 'Continuous Spiral';
+
+export type SimulationGeometryMode =
+  | 'Cylinder'
+  | 'Stadium (Lighter)'
+  | 'Ring / Band'
+  | 'Crochet Rope (Helical)'
+  | 'Flat Roll'
+  | 'Board';
 
 export interface Project {
   id: string;
@@ -58,9 +122,13 @@ export interface AppState {
   contrast: number;
   saturation: number;
   rotation: number; // 0, 90, 180, 270
-  // 3D Simulation Mode
+  ditherMode?: 'none' | 'floyd-steinberg';
+  despeckle?: boolean;
+  // 3D Simulation & Wrapping Mode
   viewMode?: '2d' | '3d';
-  simulationGeometry?: 'Cylinder' | 'Flat Roll' | 'Board';
+  simulationGeometry?: SimulationGeometryMode;
+  targetFormLabel?: string;
+  closureInstructions?: string[];
   // Global Settings and Unit System
   unitSystem?: 'metric' | 'imperial';
   tubularSpecMode?: 'dimensions' | 'coordinates';
@@ -86,30 +154,54 @@ export interface AppState {
   snapTolerance?: 'off' | 'low' | 'medium' | 'high';
 }
 
-export const BEAD_SPECS: Record<BeadMaterial, { size: number; defaultCols: number; defaultRows: number }> = {
-  'Miyuki Delica 15/0': { size: 1.3, defaultCols: 45, defaultRows: 30 },
-  'Miyuki Delica 11/0': { size: 1.6, defaultCols: 30, defaultRows: 20 },
-  'Miyuki Delica 10/0': { size: 2.2, defaultCols: 24, defaultRows: 16 },
-  'Miyuki Delica 8/0': { size: 2.8, defaultCols: 18, defaultRows: 12 },
-  'Miyuki Round Seed 15/0': { size: 1.5, defaultCols: 40, defaultRows: 27 },
-  'Miyuki Round Seed 11/0': { size: 2.0, defaultCols: 28, defaultRows: 18 },
-  'Miyuki Round Seed 8/0': { size: 3.0, defaultCols: 18, defaultRows: 12 },
-  'Miyuki Round Seed 6/0': { size: 4.0, defaultCols: 14, defaultRows: 9 },
-  'Toho Treasures 11/0': { size: 1.6, defaultCols: 30, defaultRows: 20 },
-  'Toho Aiko 11/0': { size: 1.6, defaultCols: 30, defaultRows: 20 },
-  'Toho Round Seed 15/0': { size: 1.5, defaultCols: 40, defaultRows: 27 },
-  'Toho Round Seed 11/0': { size: 2.2, defaultCols: 24, defaultRows: 16 },
-  'Toho Round Seed 8/0': { size: 3.0, defaultCols: 18, defaultRows: 12 },
-  'Toho Round Seed 6/0': { size: 4.0, defaultCols: 14, defaultRows: 9 },
-  'Preciosa Ornela 15/0': { size: 1.5, defaultCols: 40, defaultRows: 27 },
-  'Preciosa Ornela 11/0': { size: 2.1, defaultCols: 26, defaultRows: 17 },
-  'Preciosa Ornela 10/0': { size: 2.3, defaultCols: 24, defaultRows: 16 },
-  'Preciosa Ornela 8/0': { size: 2.9, defaultCols: 18, defaultRows: 12 },
-  'Preciosa Ornela 6/0': { size: 4.1, defaultCols: 14, defaultRows: 9 },
-  'Miyuki Tila 5x5mm': { size: 5.0, defaultCols: 12, defaultRows: 8 },
-  'Miyuki Half Tila': { size: 2.5, defaultCols: 22, defaultRows: 14 },
-  'Miyuki Bugle 3mm': { size: 3.0, defaultCols: 18, defaultRows: 12 },
-  'Miyuki Bugle 6mm': { size: 6.0, defaultCols: 10, defaultRows: 6 },
-  'Charlotte Cut 13/0': { size: 1.7, defaultCols: 30, defaultRows: 20 },
-  'Charlotte Cut 15/0': { size: 1.4, defaultCols: 40, defaultRows: 27 },
+export interface BeadPhysicalSpec {
+  /** Nominal outer diameter (mm) — preserved as `size` for backward compatibility */
+  size: number;
+  /** Outer diameter perpendicular to hole axis (mm) */
+  widthMm: number;
+  /** Length along hole axis (mm) */
+  heightMm: number;
+  /** Inner hole diameter (mm) */
+  holeMm: number;
+  /** Approximate beads per gram */
+  beadsPerGram: number;
+  defaultCols: number;
+  defaultRows: number;
+  brand: string;
+  shape: 'cylinder' | 'round' | 'demi' | 'two-hole' | 'bugle' | 'crystal';
+}
+
+export const BEAD_SPECS: Record<BeadMaterial, BeadPhysicalSpec> = {
+  'Miyuki Delica 15/0': { size: 1.3, widthMm: 1.3, heightMm: 1.0, holeMm: 0.65, beadsPerGram: 350, defaultCols: 45, defaultRows: 30, brand: 'Miyuki', shape: 'cylinder' },
+  'Miyuki Delica 11/0': { size: 1.6, widthMm: 1.6, heightMm: 1.3, holeMm: 0.8, beadsPerGram: 200, defaultCols: 30, defaultRows: 20, brand: 'Miyuki', shape: 'cylinder' },
+  'Miyuki Delica 10/0': { size: 2.2, widthMm: 2.2, heightMm: 1.7, holeMm: 1.0, beadsPerGram: 110, defaultCols: 24, defaultRows: 16, brand: 'Miyuki', shape: 'cylinder' },
+  'Miyuki Delica 8/0': { size: 3.0, widthMm: 3.0, heightMm: 2.4, holeMm: 1.5, beadsPerGram: 30, defaultCols: 18, defaultRows: 12, brand: 'Miyuki', shape: 'cylinder' },
+  'Miyuki Round Seed 15/0': { size: 1.5, widthMm: 1.5, heightMm: 1.0, holeMm: 0.7, beadsPerGram: 250, defaultCols: 40, defaultRows: 27, brand: 'Miyuki', shape: 'round' },
+  'Miyuki Round Seed 11/0': { size: 2.0, widthMm: 2.0, heightMm: 1.3, holeMm: 0.8, beadsPerGram: 110, defaultCols: 28, defaultRows: 18, brand: 'Miyuki', shape: 'round' },
+  'Miyuki Round Seed 8/0': { size: 3.0, widthMm: 3.0, heightMm: 2.1, holeMm: 1.1, beadsPerGram: 39, defaultCols: 18, defaultRows: 12, brand: 'Miyuki', shape: 'round' },
+  'Miyuki Round Seed 6/0': { size: 4.5, widthMm: 4.5, heightMm: 3.3, holeMm: 1.5, beadsPerGram: 12, defaultCols: 14, defaultRows: 9, brand: 'Miyuki', shape: 'round' },
+  'Toho Treasures 11/0': { size: 1.8, widthMm: 1.8, heightMm: 1.3, holeMm: 0.8, beadsPerGram: 186, defaultCols: 30, defaultRows: 20, brand: 'Toho', shape: 'cylinder' },
+  'Toho Aiko 11/0': { size: 1.65, widthMm: 1.65, heightMm: 1.05, holeMm: 0.8, beadsPerGram: 186, defaultCols: 30, defaultRows: 20, brand: 'Toho', shape: 'cylinder' },
+  'Toho Demi-Round 11/0': { size: 2.2, widthMm: 2.2, heightMm: 1.0, holeMm: 0.8, beadsPerGram: 186, defaultCols: 26, defaultRows: 20, brand: 'Toho', shape: 'demi' },
+  'Toho Round Seed 15/0': { size: 1.5, widthMm: 1.5, heightMm: 1.0, holeMm: 0.45, beadsPerGram: 269, defaultCols: 40, defaultRows: 27, brand: 'Toho', shape: 'round' },
+  'Toho Round Seed 11/0': { size: 2.2, widthMm: 2.2, heightMm: 1.5, holeMm: 0.8, beadsPerGram: 105, defaultCols: 24, defaultRows: 16, brand: 'Toho', shape: 'round' },
+  'Toho Round Seed 8/0': { size: 3.0, widthMm: 3.0, heightMm: 2.2, holeMm: 1.0, beadsPerGram: 42, defaultCols: 18, defaultRows: 12, brand: 'Toho', shape: 'round' },
+  'Toho Round Seed 6/0': { size: 4.0, widthMm: 4.0, heightMm: 3.1, holeMm: 1.2, beadsPerGram: 17, defaultCols: 14, defaultRows: 9, brand: 'Toho', shape: 'round' },
+  'Preciosa Ornela 15/0': { size: 1.45, widthMm: 1.45, heightMm: 1.0, holeMm: 0.4, beadsPerGram: 625, defaultCols: 40, defaultRows: 27, brand: 'Preciosa', shape: 'round' },
+  'Preciosa Ornela 11/0': { size: 2.1, widthMm: 2.1, heightMm: 1.4, holeMm: 0.65, beadsPerGram: 130, defaultCols: 26, defaultRows: 17, brand: 'Preciosa', shape: 'round' },
+  'Preciosa Ornela 10/0': { size: 2.3, widthMm: 2.3, heightMm: 1.6, holeMm: 0.75, beadsPerGram: 91, defaultCols: 24, defaultRows: 16, brand: 'Preciosa', shape: 'round' },
+  'Preciosa Ornela 8/0': { size: 3.0, widthMm: 3.0, heightMm: 2.1, holeMm: 0.85, beadsPerGram: 42, defaultCols: 18, defaultRows: 12, brand: 'Preciosa', shape: 'round' },
+  'Preciosa Ornela 6/0': { size: 4.0, widthMm: 4.0, heightMm: 3.0, holeMm: 1.05, beadsPerGram: 13, defaultCols: 14, defaultRows: 9, brand: 'Preciosa', shape: 'round' },
+  'Miyuki Tila 5x5mm': { size: 5.0, widthMm: 5.0, heightMm: 5.0, holeMm: 0.8, beadsPerGram: 12, defaultCols: 12, defaultRows: 8, brand: 'Miyuki', shape: 'two-hole' },
+  'Miyuki Half Tila': { size: 2.5, widthMm: 5.0, heightMm: 2.3, holeMm: 0.8, beadsPerGram: 24, defaultCols: 22, defaultRows: 14, brand: 'Miyuki', shape: 'two-hole' },
+  'Miyuki Quarter Tila': { size: 1.2, widthMm: 5.0, heightMm: 1.2, holeMm: 0.8, beadsPerGram: 46, defaultCols: 26, defaultRows: 18, brand: 'Miyuki', shape: 'two-hole' },
+  'Miyuki Bugle 3mm': { size: 3.0, widthMm: 1.5, heightMm: 3.0, holeMm: 0.7, beadsPerGram: 80, defaultCols: 18, defaultRows: 12, brand: 'Miyuki', shape: 'bugle' },
+  'Miyuki Bugle 6mm': { size: 6.0, widthMm: 1.7, heightMm: 6.0, holeMm: 0.8, beadsPerGram: 35, defaultCols: 10, defaultRows: 6, brand: 'Miyuki', shape: 'bugle' },
+  'Matubo SuperDuo 2.5x5mm': { size: 5.0, widthMm: 5.0, heightMm: 2.5, holeMm: 0.8, beadsPerGram: 13, defaultCols: 14, defaultRows: 10, brand: 'Matubo', shape: 'two-hole' },
+  'Matubo MiniDuo 2x4mm': { size: 4.0, widthMm: 4.0, heightMm: 2.0, holeMm: 0.8, beadsPerGram: 20, defaultCols: 18, defaultRows: 12, brand: 'Matubo', shape: 'two-hole' },
+  'Matubo GemDuo 8x5mm': { size: 8.0, widthMm: 8.0, heightMm: 5.0, holeMm: 0.8, beadsPerGram: 5, defaultCols: 10, defaultRows: 8, brand: 'Matubo', shape: 'two-hole' },
+  'CzechMates Tile 6x6mm': { size: 6.0, widthMm: 6.0, heightMm: 6.0, holeMm: 0.8, beadsPerGram: 4, defaultCols: 10, defaultRows: 6, brand: 'CzechMates', shape: 'two-hole' },
+  'Preciosa Bicone 4mm': { size: 4.0, widthMm: 4.0, heightMm: 4.0, holeMm: 0.9, beadsPerGram: 14, defaultCols: 14, defaultRows: 10, brand: 'Preciosa Maxima', shape: 'crystal' },
+  'Charlotte Cut 13/0': { size: 1.7, widthMm: 1.7, heightMm: 1.2, holeMm: 0.5, beadsPerGram: 280, defaultCols: 30, defaultRows: 20, brand: 'Preciosa', shape: 'round' },
+  'Charlotte Cut 15/0': { size: 1.4, widthMm: 1.4, heightMm: 1.0, holeMm: 0.4, beadsPerGram: 420, defaultCols: 40, defaultRows: 27, brand: 'Preciosa', shape: 'round' },
 };

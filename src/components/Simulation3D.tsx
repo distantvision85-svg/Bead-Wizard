@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { AppState, BeadMaterial } from '../types';
+import { AppState, BeadMaterial, SimulationGeometryMode } from '../types';
 import { 
   Rotate3d, 
   RotateCw, 
@@ -40,8 +40,9 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
   const angleX = useRef<number>(-0.45); // slight tilt forward
   const angleY = useRef<number>(0.35);  // initial angle
   const [isOrbiting, setIsOrbiting] = useState<boolean>(true);
-  const [geometry, setGeometry] = useState<'Cylinder' | 'Flat Roll' | 'Board'>(
-    state.style.includes('Crochet') || state.style.includes('Tube') ? 'Cylinder' : 'Flat Roll'
+  const [geometry, setGeometry] = useState<SimulationGeometryMode>(
+    state.simulationGeometry ||
+      (state.style.includes('Crochet') ? 'Crochet Rope (Helical)' : state.style.includes('Tube') ? 'Cylinder' : 'Flat Roll')
   );
   const [beadGloss, setBeadGloss] = useState<'high' | 'matte' | 'satin'>('high');
   const [cameraDistance, setCameraDistance] = useState<number>(450);
@@ -189,6 +190,63 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
             }
 
             // Normals project outward from cylinder axis
+            nx = Math.sin(theta);
+            ny = 0;
+            nz = Math.cos(theta);
+
+          } else if (geometry === 'Stadium (Lighter)') {
+            // Parametric stadium (oval) cross-section for BIC J6 / J5 lighter cases
+            const flatRatio = 0.24; // straight front/back walls vs semicircular sides
+            const u = (c / cols); // 0..1 around perimeter
+            const straightSeg = flatRatio;
+            const arcSeg = (1 - 2 * straightSeg) / 2;
+            const halfW = wrapRadius * 1.18;
+            const rEnd = wrapRadius * 0.66;
+            const halfStraight = Math.max(4, halfW - rEnd);
+
+            if (u < straightSeg) {
+              const t = u / straightSeg;
+              x = -halfStraight + t * 2 * halfStraight;
+              z = rEnd;
+              nx = 0; nz = 1;
+            } else if (u < straightSeg + arcSeg) {
+              const a = ((u - straightSeg) / arcSeg) * Math.PI;
+              x = halfStraight + rEnd * Math.sin(a);
+              z = rEnd * Math.cos(a);
+              nx = Math.sin(a); nz = Math.cos(a);
+            } else if (u < 2 * straightSeg + arcSeg) {
+              const t = (u - straightSeg - arcSeg) / straightSeg;
+              x = halfStraight - t * 2 * halfStraight;
+              z = -rEnd;
+              nx = 0; nz = -1;
+            } else {
+              const a = Math.PI + ((u - 2 * straightSeg - arcSeg) / arcSeg) * Math.PI;
+              x = -halfStraight + rEnd * Math.sin(a);
+              z = rEnd * Math.cos(a);
+              nx = Math.sin(a); nz = Math.cos(a);
+            }
+            y = (r - rows / 2) * spacingVal + (isPeyote && c % 2 === 1 ? spacingVal * 0.5 : 0);
+            ny = 0;
+
+          } else if (geometry === 'Ring / Band') {
+            // Circular ring / choker band lying horizontally
+            const bandRadius = Math.max(36, (cols * spacingVal) / (2 * Math.PI));
+            const theta = (c / cols) * Math.PI * 2;
+            x = bandRadius * Math.sin(theta);
+            z = bandRadius * Math.cos(theta);
+            y = (r - rows / 2) * spacingVal + (isPeyote && c % 2 === 1 ? spacingVal * 0.5 : 0);
+            nx = Math.sin(theta);
+            ny = 0;
+            nz = Math.cos(theta);
+
+          } else if (geometry === 'Crochet Rope (Helical)') {
+            // Continuous 0.5-bead cumulative helical shift per round (JBead-style bead crochet)
+            const helixCol = c + r * 0.5;
+            const theta = (helixCol / cols) * Math.PI * 2;
+            const ropeR = Math.max(18, (cols * spacingVal) / (2 * Math.PI));
+            x = ropeR * Math.sin(theta);
+            z = ropeR * Math.cos(theta);
+            y = (r - rows / 2) * spacingVal * 0.88 + (c / cols) * spacingVal * 0.88;
             nx = Math.sin(theta);
             ny = 0;
             nz = Math.cos(theta);
@@ -559,6 +617,39 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 <span>Cylinder Tube (Rounds)</span>
               </button>
               
+              <button 
+                onClick={() => setGeometry('Stadium (Lighter)')}
+                className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
+                  geometry === 'Stadium (Lighter)' 
+                    ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
+                    : 'bg-black/20 text-slate-400 border border-white/5 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                Stadium (BIC Lighter)
+              </button>
+
+              <button 
+                onClick={() => setGeometry('Ring / Band')}
+                className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
+                  geometry === 'Ring / Band' 
+                    ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
+                    : 'bg-black/20 text-slate-400 border border-white/5 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                Ring / Choker Band
+              </button>
+
+              <button 
+                onClick={() => setGeometry('Crochet Rope (Helical)')}
+                className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
+                  geometry === 'Crochet Rope (Helical)' 
+                    ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
+                    : 'bg-black/20 text-slate-400 border border-white/5 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                Crochet Rope (Helical)
+              </button>
+
               <button 
                 onClick={() => setGeometry('Flat Roll')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${

@@ -1,5 +1,15 @@
+export type BeadingCategory =
+  | 'Off-Loom Weaving'
+  | 'On-Loom Weaving'
+  | 'Fiber-Bead Hybrids'
+  | 'Bead Embroidery'
+  | 'Stringing & Wirework';
+
 export interface BeadingInfo {
   style: string;
+  category: BeadingCategory;
+  gridGeometry: string;
+  drapeStiffness: string;
   description: string;
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
   bestThread: string;
@@ -8,176 +18,800 @@ export interface BeadingInfo {
   startingProcedure: string;
   steps: string[];
   tips: string[];
+  failureModes: string[];
   rowLockingMethod: string;
+}
+
+export interface ThreadSpec {
+  name: string;
+  material: string;
+  sizes: string;
+  recommendedNeedles: string;
+  abrasionResistance: 'Very High' | 'High' | 'Moderate' | 'Low';
+  drape: 'Stiff' | 'Medium' | 'Supple / Fluid';
+  bestFor: string;
+  avoidFor: string;
+}
+
+export interface NeedleSpec {
+  name: string;
+  sizes: string;
+  bestBeads: string;
+  notes: string;
+}
+
+export const THREAD_MATRIX: ThreadSpec[] = [
+  {
+    name: 'FireLine (Berkley)',
+    material: 'Microfused braided gel-spun PE',
+    sizes: '4 lb (0.12 mm), 6 lb (0.15 mm), 8 lb (0.17 mm)',
+    recommendedNeedles: 'English #10–#12, Tulip #11–#12',
+    abrasionResistance: 'Very High',
+    drape: 'Stiff',
+    bestFor: 'CRAW/PRAW, peyote bezels, bugles, Tilas, crystals, lighter cases, rings',
+    avoidFor: 'Fluid fringe, slinky herringbone (too stiff)',
+  },
+  {
+    name: 'Wildfire (Beadalon)',
+    material: 'Thermally bonded braided PE',
+    sizes: '.006" (0.15 mm), .008" (0.20 mm)',
+    recommendedNeedles: 'English #10–#12',
+    abrasionResistance: 'Very High',
+    drape: 'Stiff',
+    bestFor: 'Structural peyote, cubic RAW, zero-stretch loom weft, sharp glass',
+    avoidFor: 'Soft fringe or ultra-fine 15/0 multi-pass',
+  },
+  {
+    name: 'Miyuki Beading Thread / TOHO One-G / KO',
+    material: 'Pre-conditioned twisted nylon',
+    sizes: 'Size B (~0.20 mm), Size D (~0.25 mm)',
+    recommendedNeedles: 'English #11–#13, Tulip #11',
+    abrasionResistance: 'Moderate',
+    drape: 'Supple / Fluid',
+    bestFor: 'Flat peyote cuffs, brick stitch, herringbone, netting, fringe, loom weft',
+    avoidFor: 'Sharp bugles, unbuffered crystals, heavy tension CRAW',
+  },
+  {
+    name: 'Nymo (Coats)',
+    material: 'Unbonded twisted nylon (condition with beeswax/Thread Heaven)',
+    sizes: '00, 0, B, D, F',
+    recommendedNeedles: 'English #11–#15',
+    abrasionResistance: 'Low',
+    drape: 'Supple / Fluid',
+    bestFor: 'Bead embroidery, delicate fringe, Huichol netting, loom weaving',
+    avoidFor: 'Unconditioned high-friction crystals or bugle edges',
+  },
+  {
+    name: 'C-Lon / S-Lon Tex 135 & #18 Cord',
+    material: 'Bonded 3-ply twisted nylon cord',
+    sizes: 'Tex 135 (0.4 mm), #18 (0.5 mm)',
+    recommendedNeedles: 'Steel crochet hook 0.75–1.25 mm; Kumihimo disk',
+    abrasionResistance: 'High',
+    drape: 'Medium',
+    bestFor: 'Bead crochet ropes, Cobra stitch, Kumihimo 8/16-warp, micro-macramé, loom warp',
+    avoidFor: '15/0 seed bead multi-pass weaving',
+  },
+  {
+    name: 'Crochet Cotton (#10 / #20 / #40 / #80)',
+    material: 'Mercerized 100% cotton',
+    sizes: '#10 (thick) to #80 (ultra-fine)',
+    recommendedNeedles: 'Steel crochet hook 0.60–1.50 mm',
+    abrasionResistance: 'Moderate',
+    drape: 'Medium',
+    bestFor: 'Slip-stitch & single-crochet bead tubes, Turkish bead crochet',
+    avoidFor: 'Off-loom needle weaving',
+  },
+  {
+    name: 'Beadalon / Soft Flex Beading Wire',
+    material: 'Nylon-coated 7/19/49-strand stainless cable',
+    sizes: '.015", .018", .024"',
+    recommendedNeedles: 'No needle (direct stringing + crimp pliers + Wire Guardian)',
+    abrasionResistance: 'Very High',
+    drape: 'Supple / Fluid',
+    bestFor: 'Multi-strand necklaces, illusion floating designs, heavy gemstones/pearls',
+    avoidFor: 'Off-loom stitch weaving',
+  },
+];
+
+export const NEEDLE_MATRIX: NeedleSpec[] = [
+  { name: 'English Beading #10', sizes: '0.46 mm Ø × 55 mm', bestBeads: '8/0, 6/0, loom weaving (long)', notes: 'Sturdy all-rounder; too thick for multi-pass 15/0s.' },
+  { name: 'English Beading #11 / #12', sizes: '0.41 / 0.35 mm Ø', bestBeads: '11/0 Delicas & Rounds, 15/0 (2–3 passes)', notes: 'Industry standard for peyote, brick, RAW, and bezels.' },
+  { name: 'English Beading #13 / #15', sizes: '0.30 / 0.25 mm Ø', bestBeads: '15/0 & Charlotte 13/0–15/0 tight multi-pass', notes: 'Ultra-flexible; bends easily, reserve for tight passes.' },
+  { name: 'Tulip Japanese Beading (#10–#12)', sizes: 'Precision tapered eye', bestBeads: '11/0 & 15/0 Delicas/Rounds', notes: 'Bend-resistant spring steel; smooth eye resists splitting thread.' },
+  { name: 'Big-Eye / Twisted Wire Needle', sizes: 'Collapsible full-length eye', bestBeads: 'Pre-stringing bead crochet & Kumihimo', notes: 'Fast loading of thousands of beads onto cord; not for tight weaving.' },
+  { name: 'Steel Crochet Hook', sizes: '0.60 mm (#14) to 1.50 mm (#8)', bestBeads: '11/0–8/0 bead crochet ropes', notes: 'Downsize hook by 0.15 mm if core thread shows between beads.' },
+];
+
+export const DURABILITY_GUIDE = [
+  { finish: 'Opaque / Transparent / Alabaster / Plain Matte', rating: '1 / 1 / 1', wearNote: 'Highest durability; safe for daily-wear rings, lighter cases, and chokers.' },
+  { finish: 'Silk / Satin', rating: '1 / 1 / 1*', wearNote: 'Colorfast glass, but crisp edges can abrade nylon thread — pair with FireLine.' },
+  { finish: 'Luster / Ceylon / Rainbow (AB) / Metallic', rating: '2 / 2 / 2', wearNote: 'Good everyday wear; avoid harsh chemicals or ultrasonic cleaners.' },
+  { finish: 'Picasso', rating: '2 / 2 / 3', wearNote: 'Durable mottled surface; protect from solvents.' },
+  { finish: 'Duracoat (Miyuki) / PermaFinish (TOHO PF)', rating: '2 / 3 / 3', wearNote: 'Protective clear coat over metallic/dyed glass; far better than bare galvanized.' },
+  { finish: 'Silver-Lined / Color-Lined', rating: '3 / 3 / 3', wearNote: 'Silver core can tarnish/yellow with skin moisture; color-lined fades in UV.' },
+  { finish: 'Outside-Dyed / Bare Galvanized / Copper-Plated', rating: '3 / 4 / 4', wearNote: 'High rub-off risk on rings, lighter cases, and sweaty wrists — seal or swap to Duracoat.' },
+];
+
+export function checkMaterialCompatibility(material: string, style: string): string[] {
+  const warnings: string[] = [];
+  const m = material.toLowerCase();
+  const s = style.toLowerCase();
+
+  if (m.includes('bugle') || m.includes('tila') || m.includes('bicone')) {
+    warnings.push('Sharp glass/crystal hole edges detected: use braided PE thread (FireLine 6lb or Wildfire .006") to prevent thread shearing.');
+  }
+  if (m.includes('15/0') && (s.includes('crochet') || s.includes('cobra'))) {
+    warnings.push('15/0 seed beads have narrow holes (~0.65 mm): verify #40–#80 crochet cotton and 0.60 mm hook fit before stringing.');
+  }
+  if (m.includes('round') && s.includes('cobra')) {
+    warnings.push('Cobra tubular crochet nests cleanest with flat-ended cylinders (Miyuki Delica 11/0 or Toho Aiko/Treasure).');
+  }
+  if (s.includes('odd-count') && !s.includes('tubular')) {
+    warnings.push('Odd-count flat peyote requires a figure-eight turnaround on one edge; keep tension even to prevent edge puckering.');
+  }
+  if (s.includes('craw') || s.includes('praw')) {
+    warnings.push('Cubic/Prismatic RAW demands stiff braided thread (FireLine) and tight tension or cube walls will collapse.');
+  }
+  return warnings;
 }
 
 export const BEADING_HANDBOOK: Record<string, BeadingInfo> = {
   'Peyote Stitch (Flat)': {
     style: 'Peyote Stitch (Flat)',
-    description: 'An off-loom bead weaving technique where beads are woven in alternating rows, creating a secure, flexible fabric resembling bricks. Exceptional for fluid tapestries, amulets, and cuffs.',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Horizontal half-drop (staggered columns; beads stand hole-up)',
+    drapeStiffness: 'Medium stiffness, supple drape along column axis',
+    description: 'Even-count off-loom mosaic weave where beads interlock like bricks. Exceptional for cuffs, tapestries, rings, and flat panels designed to zip into tubes.',
     difficulty: 'Beginner',
-    bestThread: 'FireLine Ultra (4lb or 6lb) or Nymo (Size D) for smooth tension.',
-    bestNeedle: 'English Beading Needle #11 or #12.',
-    tensionCustom: 'Moderate and uniform. Keep thread firm but do not pull so tight that the beadwork buckles.',
-    startingProcedure: 'String an even number of beads for row 1 & 2. Add an extra "stop bead" temporarily to anchor the tail.',
+    bestThread: 'FireLine (4–6 lb) for firm cuffs/cases, or One-G / Nymo D for supple drape.',
+    bestNeedle: 'English Beading #11 or #12 / Tulip #11.',
+    tensionCustom: 'Moderate-high and uniform. First 2–3 rows twist naturally until row 4 locks alignment.',
+    startingProcedure: 'Anchor a stop bead with a 6" tail. String an even count of beads (this forms Rows 1 & 2 combined).',
     steps: [
-      'Row 1 & 2: Slide the initial beads onto your thread, leaving a 6-inch tail.',
-      'Row 3: Pick up 1 bead, skip the first bead from the needle end, and pass your needle through the second bead.',
-      'Alternating steps: Pick up 1 bead, skip 1 bead in the prior row, and pass through the next projecting "up-bead".',
-      'At the row end, turn and weave back through the newly created "up-beads".'
+      'Rows 1 & 2: String the combined alternating foundation sequence.',
+      'Row 3: Pick up 1 bead, skip the last bead strung, and pass through the next bead.',
+      'Continue picking up 1 bead and passing through every protruding "up-bead" across the row.',
+      'Turn cleanly at both symmetric ends and snake back through the new up-beads.',
     ],
     tips: [
-      'Use Miyuki Delica cylinders for a perfectly smooth, mosaic-like grid finish.',
-      'Maintain tension by holding prior rows between your thumb and forefinger.',
-      'Fasten ends by zigzagging back into the weave without knots.'
+      'Use Miyuki Delica 11/0 cylinders for a tight mosaic grid.',
+      'For flat-to-tube zip-up (rings, lighter cases), ensure an EVEN number of rows so ends interleave 1-to-1.',
     ],
-    rowLockingMethod: 'Use simple vertical step-up turns for even-count Peyote, or a figure-eight weave-back for odd-count Peyote.'
+    failureModes: [
+      'Using square graph paper instead of half-drop aspect-ratio grids stretches motifs horizontally.',
+      'Over-tightening buckles flat strips; under-tightening exposes thread between columns.',
+    ],
+    rowLockingMethod: 'Symmetric single-bead turnaround at both edges; weave tails in a zigzag without knots.',
+  },
+  'Peyote Stitch (Odd-Count Flat)': {
+    style: 'Peyote Stitch (Odd-Count Flat)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Horizontal half-drop with a true single-bead centerline',
+    drapeStiffness: 'Medium stiffness; slightly firmer on turnaround edge',
+    description: 'Flat peyote with an odd bead count, enabling exact bilateral symmetry for centered diamonds, arrows, and lettering.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 4–6 lb or One-G nylon.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Watch tension closely on the odd turnaround edge so extra passes do not pucker.',
+    startingProcedure: 'String an odd count of beads for Rows 1 & 2 combined.',
+    steps: [
+      'Weave across normally on the even-turn side.',
+      'On the odd-turn edge, pick up the edge bead and weave a figure-eight back through the prior 2 rows to exit outward through the new edge bead.',
+      'Alternative: use a temporary anchor bead or Quick-Start Peyote card to simplify odd turns.',
+    ],
+    tips: ['Always use odd-count when a motif has a 1-bead center peak (chevrons, letters, crosses).'],
+    failureModes: ['Skipping the figure-eight weave-back leaves the edge bead floating off-axis.'],
+    rowLockingMethod: 'Figure-eight turnaround weave-back on the odd side; standard turn on the even side.',
+  },
+  'Peyote Stitch (Two-Drop)': {
+    style: 'Peyote Stitch (Two-Drop)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Horizontal half-drop of 2-bead stacked units',
+    drapeStiffness: 'Stiffer horizontally than 1-drop; ideal for fast cuffs and 3D peyote stars',
+    description: 'Identical thread path to flat peyote, picking up 2 beads per stitch for rapid coverage and bold geometric blocks.',
+    difficulty: 'Beginner',
+    bestThread: 'FireLine 6 lb or Wildfire .006".',
+    bestNeedle: 'English Beading #11.',
+    tensionCustom: 'Firm tension keeps paired beads flush without vertical thread gaps.',
+    startingProcedure: 'String multiples of 4 beads (even 2-drop pairs) on a stop bead.',
+    steps: [
+      'Pick up 2 beads per stitch, skip 2 beads in prior row, pass through next 2 protruding beads.',
+      'At row ends, turn through both edge beads together.',
+    ],
+    tips: ['Popular for 7-to-10-point 3D geometric peyote stars and bold graphic bracelets.'],
+    failureModes: ['Slack tension lets the 2-bead pairs split apart, exposing thread.'],
+    rowLockingMethod: 'Standard 2-bead pair turnarounds at row ends.',
+  },
+  'Tubular Peyote (Even-Count)': {
+    style: 'Tubular Peyote (Even-Count)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Cylindrical half-drop with horizontal stacked rounds',
+    drapeStiffness: 'Firm, self-supporting hollow tube',
+    description: 'Continuous round peyote with an even circumference. Ideal for BIC lighter cases, cabochon bezels, pen wraps, and structured bangles.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb (rigid tube/case) or One-G (softer bangle).',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Steady radial tension; stabilize rounds 1–3 on a dowel, pen, or lighter body.',
+    startingProcedure: 'String an even count C of beads and pass through the first bead to form a closed ring.',
+    steps: [
+      'Pick up 1 bead, skip 1 bead, pass through next bead around the ring (adds C/2 beads per round).',
+      'STEP-UP: At the end of each round, pass through BOTH the last base bead and the FIRST bead added in the current round.',
+      'Repeat until desired sleeve height is reached.',
+    ],
+    tips: ['For BIC J6 lighter cases, 42–44 Delica 11/0 beads create a snug friction sleeve; step down to 15/0s for the bottom cap.'],
+    failureModes: ['Forgetting the step-up shifts the entire pattern off-register and traps the thread inside the previous round.'],
+    rowLockingMethod: 'Mandatory 2-bead step-up at the end of every round (creates a faint diagonal seam line).',
+  },
+  'Tubular Peyote (Odd Spiral)': {
+    style: 'Tubular Peyote (Odd Spiral)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Continuous helical cylindrical half-drop (no step-up)',
+    drapeStiffness: 'Firm hollow tube with seamless spiral surface',
+    description: 'Tubular peyote with an odd bead circumference. Eliminates the step-up entirely so the thread spirals continuously with zero seam.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb or C-Lon D.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Consistent radial pull; use a mandrel for the first 3 turns.',
+    startingProcedure: 'String an odd number of beads and join into a circle.',
+    steps: [
+      'Pick up 1 bead, skip 1, pass through next bead continuously around the cylinder.',
+      'No step-up is needed — every bead naturally bridges into the next round.',
+    ],
+    tips: ['Ideal for seamless helical stripes and continuous ropes; finish ends with metal end caps since the rim is spiraled rather than flat.'],
+    failureModes: ['Attempting to force a step-up on an odd count jams the spiral.'],
+    rowLockingMethod: 'Continuous spiral — finish by decreasing with 15/0s or seating into end caps.',
+  },
+  'Circular Peyote': {
+    style: 'Circular Peyote',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Radial half-drop with controlled 2-bead increases',
+    drapeStiffness: 'Flat medallion or cupped dome depending on increase rate',
+    description: 'Peyote worked radially outward from a center ring for mandalas, earrings, and geometric polyhedra faces.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 4–6 lb.',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Even tension; increase count governs curvature (too many = ruffles, too few = cups).',
+    startingProcedure: 'Join a small starting ring (typically 6 beads for flat discs, 3 for triangular polyhedron faces).',
+    steps: [
+      'Add 2 beads in each gap on increase rounds, then 1 bead in each gap on stabilization rounds.',
+      'Step up cleanly at the end of every round.',
+    ],
+    tips: ['Follow C(R) = 2πR/W for flat discs; reduce increases to curve into spheres or bezels.'],
+    failureModes: ['Ruffling edges mean too many increases; involuntary cupping means too few.'],
+    rowLockingMethod: 'Round-end step-up through the first bead of the round.',
+  },
+  'Cellini Spiral': {
+    style: 'Cellini Spiral',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Even-count tubular peyote with graduated bead diameters',
+    drapeStiffness: 'Thick, sculptural, heavy-drape helical rope',
+    description: 'Even-count tubular peyote using graduated bead sizes (e.g., 15/0 → 11/0 → 8/0 → 6/0 → 8/0 → 11/0 → 15/0) to sculpt a dramatic spiral ridge.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb.',
+    bestNeedle: 'English Beading #11.',
+    tensionCustom: 'High tension locks the graduated ridges tightly into a clean helix.',
+    startingProcedure: 'String the graduated sequence in an even count and join into a ring.',
+    steps: [
+      'Weave standard even-count tubular peyote, always picking up the same bead size as the bead you are exiting.',
+      'Step up at the end of each round — the size gradient forces the tube to twist automatically.',
+    ],
+    tips: ['Reverse the size pickup order mid-rope to create a dramatic mirrored focal point.'],
+    failureModes: ['Loose tension allows large 6/0 beads to roll sideways and blur the spiral channel.'],
+    rowLockingMethod: 'Standard even-count tubular step-up.',
   },
   'Brick Stitch': {
     style: 'Brick Stitch',
-    description: 'Similar in visual appearance to Peyote, but constructed horizontally with beads standing vertically. Beads are anchored to the thread bridges of the row underneath. Superb for shaped edges and earrings.',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Vertical half-drop (90° rotated vs. peyote; beads anchor on thread bridges)',
+    drapeStiffness: 'Crisp, flat, slightly stiffer than peyote; holds shaped edges cleanly',
+    description: 'Off-loom stitch built off a ladder-stitch base where each bead hooks under the exposed thread bridge of the previous row. Unmatched for shaped triangles, feathers, and earrings.',
     difficulty: 'Intermediate',
-    bestThread: 'Nymo (Size B) or One-G thread for clean loops.',
-    bestNeedle: '#12 English Beading Needle.',
-    tensionCustom: 'Tight. Beads must stand securely on edge without flopping.',
-    startingProcedure: 'Create a foundation row using the ladder stitch with double thread loops.',
+    bestThread: 'One-G, Nymo B/D, or FireLine 4 lb.',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Tight and upright so beads do not flop on the bridge.',
+    startingProcedure: 'Weave a reinforced foundation row in Ladder Stitch.',
     steps: [
-      'Foundation Row: Stitch a single row of beads in a ladder formation.',
-      'First turn: Pick up 2 beads, pass the needle under the second thread bridge from the end of the previous row, and pass back up through the second bead.',
-      'Subsequent beads: Pick up 1 bead, catch the next adjacent thread bridge, and pass back up through the bead.',
-      'Shaping: To decrease, insert into a bridge further in; to increase, weave multiple beads into a single bridge.'
+      'Start each new row by picking up 2 beads, passing under the 2nd thread bridge (decrease) or 1st bridge (increase), and returning up through the 2nd bead.',
+      'Pick up 1 bead, catch the next adjacent thread bridge, and pass back up through the bead.',
     ],
-    tips: [
-      'Delica cylinders work well, but high-quality round seed beads give a softer textured edge.',
-      'Do not skip thread bridges or your rows will sag.',
-      'If beads tilt, check that your needle passed through the bridge cleanly.'
-    ],
-    rowLockingMethod: 'Loop under the terminal thread bridge and lock with a half-hitch knot concealed inside the bead hole.'
+    tips: ['Use increases (2 beads on 1 bridge) and decreases (skipping the first bridge) to sculpt organic silhouettes.'],
+    failureModes: ['Exposed thread bridges are vulnerable to sharp glass edges; do not skip bridges or rows sag.'],
+    rowLockingMethod: 'Loop under terminal thread bridge and weave tail back into prior rows.',
   },
-  'Square Stitch': {
-    style: 'Square Stitch',
-    description: 'An off-loom weave where beads lie in straight columns and rows, perfectly aligned like graph paper. Strongly resembles a loom weave but is completely handmade.',
-    difficulty: 'Beginner',
-    bestThread: 'K0 thread, FireLine (6lb), or WildFire thread.',
-    bestNeedle: '#10 or #11 Beading Needle.',
-    tensionCustom: 'Firm. Ensure columns align strictly without vertical gaps.',
-    startingProcedure: 'String the entire first row of beads. Check length against desired physical size.',
+  'Tubular Brick Stitch': {
+    style: 'Tubular Brick Stitch',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Cylindrical vertical half-drop around a joined ladder ring',
+    drapeStiffness: 'Rigid, structured hollow cylinder',
+    description: 'Brick stitch worked in the round off a circular ladder base for thick rings, beaded beads, and sculptural sleeves.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb.',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Firm; pull each bridge stitch snug before stepping up.',
+    startingProcedure: 'Join a ladder-stitch ring to target circumference.',
     steps: [
-      'Row 1: Bead the baseline row in a linear thread.',
-      'Row 2: Pick up 1 bead. Pass the needle through the corresponding bead of the previous row in the opposite direction, then back through the new bead to form a secure square loop.',
-      'Repeat for every bead in the row, anchoring each bead to its physical sibling directly below.',
-      'Reinforce rows by passing the thread through the entire active row after completion.'
+      'Work brick stitch around every exposed bridge of the ring.',
+      'Close each round by passing down through the first bead of the round and back up through the last bead.',
     ],
-    tips: [
-      'Essential for beginners who find looms cumbersome or want portable, durable tapestries.',
-      'Perfect for text, geometric bands, and graphic designs.',
-      'Use a bead spinner to speed up loading solid color areas.'
+    tips: ['Allows clean mid-tube tapering for conical vessels and bottleneck sleeves.'],
+    failureModes: ['Failing to lock the round closure leaves a vertical split seam.'],
+    rowLockingMethod: 'Figure-eight round-closure join through first and last beads.',
+  },
+  'Shaped Brick Stitch': {
+    style: 'Shaped Brick Stitch',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Variable-width vertical half-drop',
+    drapeStiffness: 'Crisp silhouette that resists curling',
+    description: 'Brick stitch using controlled edge increases and decreases to form triangles, diamonds, leaves, and custom silhouettes.',
+    difficulty: 'Intermediate',
+    bestThread: 'One-G or FireLine 4 lb.',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Firm and consistent at taper points.',
+    startingProcedure: 'Start at the widest row in ladder stitch, then work upward and downward symmetrically.',
+    steps: [
+      'To decrease at row start, hook under the 2nd bridge instead of the 1st.',
+      'To increase, anchor 2 beads onto the same edge bridge.',
     ],
-    rowLockingMethod: 'Double pass back through the row margin and tie off on hidden warp lines.'
+    tips: ['Starting at the widest row prevents awkward mid-motif multi-bead edge additions.'],
+    failureModes: ['Adding more than 2 beads on one bridge causes edge flaring.'],
+    rowLockingMethod: 'Weave tails cleanly into the central ladder spine.',
   },
   'Herringbone': {
     style: 'Herringbone',
-    description: 'An elegant stitch also known as Ndebele style, where beads tilt slightly toward each other in a V-shape pattern, reminiscent of knit fabric.',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Paired tilted columns forming V-chevrons (even stack count)',
+    drapeStiffness: 'Fluid, supple, slinky fabric drape',
+    description: 'Also known as Ndebele stitch: paired bead columns tilt toward each other like knit fabric.',
     difficulty: 'Intermediate',
-    bestThread: 'FireLine (4lb) or Sonoko thread for high flexibility.',
-    bestNeedle: '#12 English Beading Needle.',
-    tensionCustom: 'Light to moderate. High tension will buckle the center V seams.',
-    startingProcedure: 'Establish a base using 2 x 2 ladder row alignment.',
+    bestThread: 'One-G, KO, or FireLine 4 lb (for firmer cuffs).',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Slightly relaxed — over-tightening forces beads vertical and buckles the V-seams.',
+    startingProcedure: 'Build an even-numbered ladder-stitch foundation row.',
     steps: [
-      'Base: Gather a row of ladder beads standing vertically.',
-      'Row 2: Pick up 2 beads. Pass down through the next bead of the previous row, then up through the adjacent bead.',
-      'Repeat along the length of the row, always picking up 2 beads and diving down-then-up.',
-      'At row end, step up through the side bead of the new row.'
+      'Pick up 2 beads, pass down through the next stack bead and up through the following stack bead.',
+      'Repeat across all pairs; at row end, execute a turnaround loop through the outer edge bead.',
     ],
-    tips: [
-      'Use alternating bead finishes (e.g., matte and metallic) to make the herringbone columns pop.',
-      'Great for organic shapes, tubular ropes, and dynamic geometric cuffs.'
-    ],
-    rowLockingMethod: 'Vertical edge step-up loop through the ladder edge margin.'
+    tips: ['Alternate matte and metallic columns to accentuate the chevron grain.'],
+    failureModes: ['Pulling too tight collapses the V-angle and makes pairs pop out of plane.'],
+    rowLockingMethod: 'Edge turnaround loop through the terminal stack bead.',
   },
-  'Crochet Tube (6-around)': {
-    style: 'Crochet Tube (6-around)',
-    description: 'A hybrid technique combining crochet hooks with seed beads to construct spiral jewelry tubes. Offers incredible strength and flexibility.',
-    difficulty: 'Advanced',
-    bestThread: 'Size 80 Crochet Cotton or Pearl Cotton size 8/12.',
-    bestNeedle: 'Steel crochet hook size 12-14 (0.6mm-0.75mm).',
-    tensionCustom: 'Consistent and snug. Loose loops expose core threads.',
-    startingProcedure: 'Pre-string all beads required for the entire project onto the thread spool before crocheting.',
-    steps: [
-      'Chain 6 stitches. Slip stitch the ends together to form a tight, tiny ring.',
-      'Insert the hook into the first stitch, slide 1 bead close to the crochet loop.',
-      'Yarn over behind the bead, draw a loop through, and pull tightly to complete the slip stitch.',
-      'Repeat around in a spiral, always anchoring 1 bead per stitch.'
-    ],
-    tips: [
-      'Always string extra beads, as fixing stringing errors in crochet is very tedious.',
-      'Maintain an exact bead count in the circle (6 beads) or the spiral pattern will distort.',
-      'Use high contrast thread if you are learning so you can spot the stitch loops.'
-    ],
-    rowLockingMethod: 'Terminal slip stitches without beads, bound off with textile glue inside the end caps.'
-  },
-  'Tubular Crochet (Cobra Stitch)': {
-    style: 'Tubular Crochet (Cobra Stitch)',
-    description: 'A specialized tubular bead crochet method that mimics serpentine continuous scales. Using precision cylindrical Miyuki Delica 11/0 beads, the cylinders nest side-by-side perfectly under diagonal tension, creating a seamless, snake-like pattern without gaps.',
-    difficulty: 'Advanced',
-    bestThread: 'C-Lon Tex 135 or bead crochet micro-cord for supreme structural support.',
-    bestNeedle: 'Steel crochet hook size 10-12 (0.75mm - 0.90mm) matching Miyuki Delica 11/0 holes.',
-    tensionCustom: 'Firm and absolute. Weave around a hollow plastic straw or wooden dowel core to prevent cord buckling.',
-    startingProcedure: 'Calculate pattern repeat based on continuous girth (e.g., 8-around). Pre-string Miyuki Delica 11/0 beads in design order.',
-    steps: [
-      'Stringing the Rope: String the exact color bead sequence onto the main cord first.',
-      'The Loop: Chain 8 or 10 stitches, then loop back with a slip-stitch to establish a robust tubular base ring.',
-      'Anchor Stitch: Slip hook under prior loop bridge, slide 1 Delica 11/0 bead close, yarn over behind the bead, and pull tight with a slip stitch.',
-      'Locking scales: Push each cylinder bead flat with your thumb so it stands perfectly parallel to the center axis, locking the scales.'
-    ],
-    tips: [
-      'Cylindrical beads (Miyuki Delica 11/0) are superior to round seed beads for Cobra stitch because of their perfectly flat ends.',
-      'Crocheting too loosely exposes inner cotton fibers. If visible, downsize your hook size immediately.',
-      'Keep a safety bead pin inserted in the active loop if setting the project down.'
-    ],
-    rowLockingMethod: 'Close down to a point with decreasing slip stitches of thread, capped with jewelry cone beads.'
-  },
-  'Bead Crochet': {
-    style: 'Bead Crochet',
-    description: 'A technique creating continuous tubular structures (like ropes or bangles) using a crochet hook to catch beads placed on a thread. Beads sit beautifully offset along a continuous spiral.',
+  'Tubular Herringbone': {
+    style: 'Tubular Herringbone',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Cylindrical paired-tilt stacks (4, 6, or 8 stacks)',
+    drapeStiffness: 'Supple, slinky rounded rope',
+    description: 'Continuous tubular Ndebele rope worked around an even ladder ring (4, 6, or 8 beads).',
     difficulty: 'Intermediate',
-    bestThread: 'C-Lon micro cord, size 8 or 10 crochet cotton, or specialized bead crochet thread.',
-    bestNeedle: 'Steel crochet hook size 10 to 12 (0.75mm to 1.0mm).',
-    tensionCustom: 'Tight and consistent to keep the rope rigid and hide the core thread.',
-    startingProcedure: 'Pre-string the entire pattern sequence onto your spool of thread before making the first stitch (often requires thousands of beads).',
+    bestThread: 'One-G or FireLine 4 lb.',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Moderate; keep pairs seated in gentle Vs.',
+    startingProcedure: 'Form an even ladder ring (commonly 4 or 6 beads).',
     steps: [
-      'Pre-string: Carefully read your pattern sequence to string beads onto the thread.',
-      'Foundation: Chain your required circumference (e.g. 6 or 8 chains). Join ring with a slip stitch.',
-      'The Stitch: Insert hook under the "V" of the next stitch. Slide one bead down the thread until it rests against the work.',
-      'Locking: Yarn over behind the bead and pull through both loops on the hook (for single crochet).',
-      'Continuous Spiral: Work in a continuous round without stepping up, maintaining firm tension so beads pop to the outside.'
+      'Pick up 2 beads, go down 1 stack bead and up 1 adjacent stack bead around the ring.',
+      'Step up at round end by passing down 1 and UP 2 beads to exit the top of the new round.',
     ],
-    tips: [
-      'If you make a stringing mistake, you may have to cut the thread or break the incorrect bead and string a new one over the knot.',
-      'String a small test section first to check if the beads and thread fit tightly together without showing thread gaps.',
-      'Use a small piece of tubing in the center of your work during the first few rounds to maintain structure.'
+    tips: ['Great for slinky necklaces and flexible bracelets.'],
+    failureModes: ['Forgetting the 2-bead step-up collapses the round height.'],
+    rowLockingMethod: 'Down-1, up-2 tubular step-up.',
+  },
+  'Twisted Herringbone': {
+    style: 'Twisted Herringbone',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Helical paired-tilt columns',
+    drapeStiffness: 'Dense, bouncy, spiraling rope',
+    description: 'Tubular herringbone where stepping up 3 beads (and going down 1, up 2 per stitch) induces a tight, self-twisting barber-pole spiral.',
+    difficulty: 'Advanced',
+    bestThread: 'FireLine 4 lb or One-G.',
+    bestNeedle: 'English Beading #12.',
+    tensionCustom: 'Consistent moderate tension keeps spiral pitch uniform.',
+    startingProcedure: 'Work 4 normal rounds of tubular herringbone first to establish stability.',
+    steps: [
+      'At round end, step up through 3 beads instead of 2.',
+      'Pick up 2 beads, pass down 1 bead and UP 2 beads around every pair.',
     ],
-    rowLockingMethod: 'Finish off with a slip-stitch decrease round without beads, bind off, and secure with glue into a metal end cap.'
+    tips: ['Assign each pair a contrasting color to create dramatic spiraling stripes.'],
+    failureModes: ['Uneven tension causes pinched waist sections along the spiral.'],
+    rowLockingMethod: '3-bead twisted step-up at each round.',
+  },
+  'Right-Angle Weave (RAW)': {
+    style: 'Right-Angle Weave (RAW)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: '4-bead open diamond/square rings sharing perimeter edges',
+    drapeStiffness: 'Open, lacy, very supple drape',
+    description: 'Versatile 4-bead unit lattice where beads sit at 90° angles to neighbors, forming lacy straps and crystal-embellished cuffs.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb (reduces wobbliness) or One-G.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Tight tension plus secondary reinforcement passes.',
+    startingProcedure: 'Pick up 4 beads and pass through all 4 again to form Unit 1.',
+    steps: [
+      'Row 1 (n units = 3n + 1 beads): Add 3 beads per unit in alternating figure-eight loops.',
+      'Row 2+ (n units = 2n + 1 beads): Share the bottom edge bead of the prior row and add 2–3 beads per unit.',
+    ],
+    tips: ['Embellish the open centers of RAW units with 15/0s or 3–4 mm bicones to stiffen and add sparkle.'],
+    failureModes: ['Single-pass RAW without reinforcement stretches and distorts under weight.'],
+    rowLockingMethod: 'Reinforce perimeter units with a second thread pass.',
+  },
+  'Cubic RAW (CRAW)': {
+    style: 'Cubic RAW (CRAW)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: '3D 4-sided cubic lattice of shared 4-bead RAW faces',
+    drapeStiffness: 'Very rigid, architectural square-section cord',
+    description: '3D extension of RAW constructing interlocking hollow cubes—a cornerstone for rigid cuffs, clasps, and geometric chains.',
+    difficulty: 'Advanced',
+    bestThread: 'FireLine 6 lb or Wildfire .006" (mandatory for crisp cube geometry).',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'High, crisp tension after every single wall.',
+    startingProcedure: 'Create a 4-bead RAW floor ring and reinforce once.',
+    steps: [
+      'Build 4 vertical side walls sharing edges around the floor ring (3, 2, 2, 1 beads added).',
+      'Pass through the 4 top ceiling beads to cinch the cube shut and position for the next cube.',
+    ],
+    tips: ['Turn 90° corners by building the next cube off a side wall instead of the ceiling.'],
+    failureModes: ['Using nylon thread or loose tension causes cubes to collapse into flat diamonds.'],
+    rowLockingMethod: 'Full 4-bead ceiling reinforcement pass on every unit.',
+  },
+  'Prismatic RAW (PRAW)': {
+    style: 'Prismatic RAW (PRAW)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: '3D N-sided polygonal tube of 4-bead RAW walls (PRAW3/5/6)',
+    drapeStiffness: 'Rigid sculptural hollow armature',
+    description: 'Generalization of CRAW where the base ring has N sides (3 = triangular prism, 5 = pentagonal rope, 6 = hexagonal tube).',
+    difficulty: 'Advanced',
+    bestThread: 'FireLine 6 lb.',
+    bestNeedle: 'English Beading #11.',
+    tensionCustom: 'High uniform tension so polygon corners stay sharp.',
+    startingProcedure: 'String N base beads and reinforce into a tight polygon ring.',
+    steps: [
+      'Build N vertical 4-bead side walls sharing edges around the base polygon.',
+      'Reinforce the N-bead ceiling ring before starting the next tier.',
+    ],
+    tips: ['PRAW3 creates sleek triangular cords; PRAW5/6 wrap cleanly over leather cords or cabochon rims.'],
+    failureModes: ['Dropping a wall count silently morphs the polygon cross-section.'],
+    rowLockingMethod: 'Complete ceiling-ring reinforcement pass per tier.',
+  },
+  'Square Stitch': {
+    style: 'Square Stitch',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Orthogonal straight rows & columns (1:1 loom equivalent)',
+    drapeStiffness: 'Sturdy, dense flat mat with minimal stretch',
+    description: 'Off-loom stitch replicating loom-woven orthogonal grids with superior durability and zero loose warp ends.',
+    difficulty: 'Beginner',
+    bestThread: 'KO, One-G, or FireLine 6 lb.',
+    bestNeedle: 'English Beading #10 or #11.',
+    tensionCustom: 'Firm so columns align vertically without gaps.',
+    startingProcedure: 'String the full Row 1 on a stop bead.',
+    steps: [
+      'Pick up 1 bead, pass through the matching bead directly below in the prior row, then back through the new bead.',
+      'After completing a row, pass straight through the entire new row to lock alignment.',
+    ],
+    tips: ['Best off-loom choice for pixel art, text, and crisp rectangular motifs.'],
+    failureModes: ['Skipping the end-of-row straight pass lets beads tilt diagonally.'],
+    rowLockingMethod: 'Full straight-through reinforcement pass on each completed row.',
+  },
+  'Ladder Stitch': {
+    style: 'Ladder Stitch',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Single-row parallel orthogonal strip',
+    drapeStiffness: 'Flexible hinge-like foundation band',
+    description: 'Side-by-side parallel bead foundation essential for starting brick stitch and herringbone, or used standalone for sleek straps.',
+    difficulty: 'Beginner',
+    bestThread: 'One-G, Nymo D, or FireLine 4–6 lb.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Pull snug so bead sides kiss without stacking vertically.',
+    startingProcedure: 'Pick up 2 beads, loop through the first bead again so they sit side-by-side.',
+    steps: [
+      'Pick up 1 bead, pass through the previous bead in the opposite direction, then return through the new bead.',
+      'Reinforce by weaving back through the entire ladder.',
+    ],
+    tips: ['Stack 2–3 beads per rung for double/triple-height brick or herringbone bases.'],
+    failureModes: ['Loose tension causes ladder beads to twist into a spiral instead of lying flat.'],
+    rowLockingMethod: 'Reinforce with a return pass through all rungs.',
   },
   'Loom Weaving': {
     style: 'Loom Weaving',
-    description: 'Traditional and modern machine weaving using parallel warp threads on a frame. Rapid, beautifully geometric, and highly satisfying for long patterns.',
+    category: 'On-Loom Weaving',
+    gridGeometry: 'Orthogonal grid locked between N + 1 taut warp threads',
+    drapeStiffness: 'Flat, supple tapestry band',
+    description: 'Fast frame-based bead weaving where full rows of beads are picked up at once and locked between parallel warp threads.',
     difficulty: 'Intermediate',
-    bestThread: 'Warp thread: C-Lon size D or stout linen. Weft thread: FireLine 6lb.',
-    bestNeedle: '#10 long beading needle (crucial for spanning width).',
-    tensionCustom: 'High warp tension (guitar string tight) and moderate weft tension.',
-    startingProcedure: 'Warp the loom frame with N+1 threads where N is the desired bead column count.',
+    bestThread: 'Warp: C-Lon D / linen / FireLine 6 lb. Weft: One-G or FireLine 4–6 lb.',
+    bestNeedle: '#10 Long English Beading Needle (spans full width).',
+    tensionCustom: 'Guitar-string tight warps; moderate weft tension.',
+    startingProcedure: 'String N + 1 parallel warp threads across the loom frame.',
     steps: [
-      'Thread needle with weft line and attach to the leftmost warp thread with a secure knot.',
-      'Pick up a full row of beads (N columns) on your long needle.',
-      'Pass the needle under the warps, pushing the beads UP between individual warp threads with your finger.',
-      'Pass the needle back through the bead holes from right to left, making sure the thread runs ABOVE the warp threads.'
+      'Pick up a full row of N beads and pass the needle UNDER the warp threads.',
+      'Press beads upward between warps with your finger.',
+      'Pass the needle back through all N beads strictly ABOVE every warp thread.',
     ],
-    tips: [
-      'Keep your warp threads perfectly parallel. A spacing comb is highly recommended.',
-      'Do not let the needle slide under any warp thread on the return path, or those beads will fall out.',
-      'Lock in the tails securely by weaving them back into the structure for 4-5 rows before clipping.'
+    tips: ['Always double-check that the return pass stays above every warp thread before tightening.'],
+    failureModes: ['Passing under even one warp on the return pass causes that bead to drop out when removed from the loom.'],
+    rowLockingMethod: 'Weave warp tails back into 4–5 rows or finish inside slide-on end tubes.',
+  },
+  'No-Warp-Ends Loom (Mirrix)': {
+    style: 'No-Warp-Ends Loom (Mirrix)',
+    category: 'On-Loom Weaving',
+    gridGeometry: 'Orthogonal warp/weft with looped continuous warp bar',
+    drapeStiffness: 'Clean tapestry band with only 2 warp tails total',
+    description: 'Continuous-warp loom setup (e.g., Mirrix No-Warp-Ends Kit) that eliminates weaving in dozens of loose warp ends.',
+    difficulty: 'Intermediate',
+    bestThread: 'Warp & Weft: One-G, C-Lon, or FireLine 6 lb.',
+    bestNeedle: '#10 Long Beading Needle.',
+    tensionCustom: 'High uniform warp tension; shedding device optional for rapid passes.',
+    startingProcedure: 'Wrap continuous warp around top and bottom bars using the no-warp-ends bar kit.',
+    steps: [
+      'Weave full rows under-then-over warp threads exactly like traditional loom work.',
+      'Slide finished piece off the bars — only 2 warp ends remain to weave in.',
     ],
-    rowLockingMethod: 'Double looping returning warp pass with weft tie-off knots.'
-  }
+    tips: ['Ideal for wide cuffs and chokers where finishing 30+ warp tails would take hours.'],
+    failureModes: ['Uneven bar spacing causes trapezoid tapering at the cuff ends.'],
+    rowLockingMethod: 'Weave in the 2 continuous warp ends across 4 rows.',
+  },
+  'Netting (Flat & Tubular)': {
+    style: 'Netting (Flat & Tubular)',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Open diamond lattice with negative space',
+    drapeStiffness: 'Airy, lacy, fluid bias drape (classic for sylyanka collars)',
+    description: 'Open mesh formed by anchoring odd-count bead swags (3, 5, or 7 beads) through the midpoint bead of the prior row.',
+    difficulty: 'Beginner',
+    bestThread: 'One-G, KO, or Nymo D (supple drape essential).',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Moderate — over-tightening puckers loops; slackness sags.',
+    startingProcedure: 'String the base swag chain (multiples of 4–6 beads).',
+    steps: [
+      'Pick up an odd swag (e.g., 5 beads) and pass through the center/midpoint bead of the previous swag.',
+      'At row ends, add turnaround beads to step cleanly into the next diamond tier.',
+    ],
+    tips: ['Varying swag counts from top to bottom naturally curves a flat net into a circular collar/choker.'],
+    failureModes: ['Using stiff FireLine ruins the fluid lace drape of netting.'],
+    rowLockingMethod: 'Edge turnaround loops reinforced at clasp attachment.',
+  },
+  'Huichol Netting': {
+    style: 'Huichol Netting',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Dense diamond lattice with flat beaded picot borders',
+    drapeStiffness: 'Supple, fluid ribbon that conforms closely to skin',
+    description: 'Traditional tight diamond netting worked with edge turnaround loops for vibrant floral and geometric bands.',
+    difficulty: 'Intermediate',
+    bestThread: 'Nymo D or One-G.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'First 2 rows twist until row 3 snaps the diamond grid flat.',
+    startingProcedure: 'Anchor on a stop bead and string the initial diamond-and-border sequence.',
+    steps: [
+      'Work tight 3-to-5 bead diamond legs anchored at shared vertices.',
+      'At each edge, pick up border + motif turn beads and pass back through the previous row edge bead.',
+    ],
+    tips: ['Use 11/0 Czech or Japanese rounds for the classic organic Huichol texture.'],
+    failureModes: ['Dropping an edge turn bead warps the parallel border line.'],
+    rowLockingMethod: 'Tabbed edge loops + reinforced clasp loops.',
+  },
+  'Spiral Rope': {
+    style: 'Spiral Rope',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Vertical core column + spiraling exterior bead loops',
+    drapeStiffness: 'Soft, plush, tactile rounded rope',
+    description: 'Vertical core beads encircled by external loops pushed consistently left-to-right to form a plush helical cord.',
+    difficulty: 'Beginner',
+    bestThread: 'One-G, KO, or FireLine 6 lb.',
+    bestNeedle: 'English Beading #11.',
+    tensionCustom: 'Firm on core beads; always flip every exterior loop in the same direction.',
+    startingProcedure: 'String 4 core beads (e.g., 8/0) and pass back through all 4 to anchor.',
+    steps: [
+      'Pick up 1 new core bead + 1 exterior loop (e.g., 15/0-11/0-8/0-11/0-15/0).',
+      'Pass back up through the top 4 core beads (dropping the bottom-most core bead) and push the loop right.',
+    ],
+    tips: ['Double or triple spiral ropes add 2–3 loops per core step for fuller volume.'],
+    failureModes: ['Reversing loop flip direction creates flat, jumbled kinks.'],
+    rowLockingMethod: 'Attach clasp rings directly through the final core loop.',
+  },
+  'Russian Spiral': {
+    style: 'Russian Spiral',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Staggered helical hollow tube (1 large anchor + 2 small beads)',
+    drapeStiffness: 'Firm, compact, sleek tubular spiral',
+    description: 'Tubular spiral built from alternating larger anchor beads (A) and pairs of smaller beads (B) that cup naturally into a crisp rope.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb or One-G.',
+    bestNeedle: 'English Beading #11.',
+    tensionCustom: 'Pull snug after every stitch to lock the hollow tube curvature.',
+    startingProcedure: 'String 4–6 repeats of (1A + 2B) and join into a circle.',
+    steps: [
+      'Pick up 1A + 2B, skip 2 beads in the previous round, and pass through the 3rd bead (a B bead).',
+      'Repeat continuously — the tube coils automatically with zero step-up.',
+    ],
+    tips: ['Try 8/0 anchor beads with 11/0 pairs, or 4 mm fire-polished accents for sparkle.'],
+    failureModes: ['Slack tension flattens the tube into a loose ribbon.'],
+    rowLockingMethod: 'Cinch end beads together and cap with cone findings.',
+  },
+  'Dutch Spiral': {
+    style: 'Dutch Spiral',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Peyote tubular core + graduated un-stitched bridge swags',
+    drapeStiffness: 'Softer and slinkier than regular tubular peyote',
+    description: 'Peyote-based spiral where un-stitched bridge/swag beads expand around one side of the tube, creating a ruffled spiraling fringe.',
+    difficulty: 'Advanced',
+    bestThread: 'FireLine 4–6 lb or One-G.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Moderate; tighter bridges yield a compact cord, longer bridges create lacy frills.',
+    startingProcedure: 'Join a 3-section base ring (core A/B beads + bridge C/D beads).',
+    steps: [
+      'Work peyote stitches across the core beads and add progressively varied bridge counts on the outer swag.',
+    ],
+    tips: ['Stays supple even when woven with FireLine.'],
+    failureModes: ['Miscounting bridge beads breaks the spiral rhythm.'],
+    rowLockingMethod: 'Decrease bridges to 1 bead per gap at both ends before attaching end caps.',
+  },
+  'St. Petersburg Chain': {
+    style: 'St. Petersburg Chain',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Alternating 2×2 stacked blocks + pivot turn beads (V-chevron)',
+    drapeStiffness: 'Light, lacy garland ribbon',
+    description: 'Fast-working chevron/feather chain built from 2×2 bead stacks linked by outer and inner turn beads (single or double mirror chain).',
+    difficulty: 'Beginner',
+    bestThread: 'One-G or FireLine 4 lb.',
+    bestNeedle: 'English Beading #11.',
+    tensionCustom: 'Pull taut at 2×2 stacks; nudge turn beads straight with needle tip.',
+    startingProcedure: 'Pick up 4 body beads on a stop bead and pass back through the first 2 to form a 2×2 stack.',
+    steps: [
+      'Pick up 1 outer turn bead and pass back down through the last 3 body beads.',
+      'Pick up 1 inner turn bead + 2 body beads to start the next chevron link.',
+    ],
+    tips: ['Join two single chains along their inner turn beads for a bold Double St. Petersburg bracelet.'],
+    failureModes: ['Loose tension lets the 2×2 stacks splay apart.'],
+    rowLockingMethod: 'Weave clasp jump ring directly through the final pivot bead.',
+  },
+  'Daisy Chain': {
+    style: 'Daisy Chain',
+    category: 'Off-Loom Weaving',
+    gridGeometry: 'Linked circular flower clusters (or Potawatomi 2–3 bead band)',
+    drapeStiffness: 'Delicate strap (standard) to sturdy narrow band (Potawatomi)',
+    description: 'Classic linked-petal flower chain; includes standard, wavy alternating, and sturdy Potawatomi woven-band variants.',
+    difficulty: 'Beginner',
+    bestThread: 'One-G, Nymo D, or FireLine 4 lb.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Snug tension pulls petals flush around each center bead.',
+    startingProcedure: 'Pick up 6 petal beads + 1 center bead and loop through the first petal.',
+    steps: [
+      'Encircle the center bead with the remaining petals and pass through the top petal to begin the next flower.',
+    ],
+    tips: ['Stick to 11/0 or 8/0 uniform beads; larger than 8/0 makes Potawatomi tension unruly.'],
+    failureModes: ['Uneven petal sizes cause flowers to buckle out of plane.'],
+    rowLockingMethod: 'Reinforce end flower loops for clasp attachment.',
+  },
+  'Bead Crochet': {
+    style: 'Bead Crochet',
+    category: 'Fiber-Bead Hybrids',
+    gridGeometry: 'Helical cylindrical lattice (0.5-bead shift per round)',
+    drapeStiffness: 'Dense, flexible, high-strength tubular rope',
+    description: 'Pre-strung beads locked into a continuous crochet spiral. Slip-stitch hides thread inside for smooth ropes; single-crochet supports wider bangles and flat panels.',
+    difficulty: 'Intermediate',
+    bestThread: 'C-Lon Tex 135, S-Lon #18, or Mercerized Crochet Cotton #10/#20/#40.',
+    bestNeedle: 'Steel crochet hook 0.75–1.25 mm (#12–#10).',
+    tensionCustom: 'Tight and consistent so core thread stays hidden.',
+    startingProcedure: 'Pre-string ALL beads in REVERSE order (top-down from the pattern chart; last strung = first crocheted).',
+    steps: [
+      'Chain circumference C stitches (or start with an invisible/bead-chain foundation) and join with a slip stitch.',
+      'Insert hook under the next stitch loop, slide 1 bead snug against the work, yarn over behind the bead, and pull through.',
+      'Work continuously in a spiral — every round shifts by 0.5 bead.',
+    ],
+    tips: ['Always use Bead-Wizard’s 1D Reversed Stringing List with repeat detection and string 1–2 extra repeats as insurance.'],
+    failureModes: ['Stringing top-to-bottom instead of reversed flips asymmetric text/motifs upside down; too-large hook exposes thread.'],
+    rowLockingMethod: 'Work 2 rounds of beadless slip-stitch decreases and cement into metal end caps.',
+  },
+  'Crochet Tube (6-around)': {
+    style: 'Crochet Tube (6-around)',
+    category: 'Fiber-Bead Hybrids',
+    gridGeometry: '6-bead helical slip-stitch cylinder',
+    drapeStiffness: 'Sleek, supple narrow rope (ideal for chokers & bracelets)',
+    description: 'Classic 6-around slip-stitch bead crochet rope — the fastest circumference to learn bead crochet tension and helical alignment.',
+    difficulty: 'Intermediate',
+    bestThread: 'Crochet Cotton #20/#40 or C-Lon Micro Cord.',
+    bestNeedle: 'Steel crochet hook 0.60–0.85 mm.',
+    tensionCustom: 'Snug and rhythmic; beads pop naturally to the exterior.',
+    startingProcedure: 'Pre-string reversed 6-around pattern sequence onto the spool.',
+    steps: [
+      'Chain 6, join ring with slip stitch.',
+      'Insert hook under thread of each bead stitch, slide 1 bead up, yarn over, pull through both loops (slip stitch).',
+    ],
+    tips: ['Use a 6-bead repeat (e.g., 3A, 3B) for crisp barber-pole spirals.'],
+    failureModes: ['Adding or dropping 1 bead in round 1 ruins the entire helical alignment.'],
+    rowLockingMethod: 'Beadless decrease tip glued inside cone end caps.',
+  },
+  'Tubular Crochet (Cobra Stitch)': {
+    style: 'Tubular Crochet (Cobra Stitch)',
+    category: 'Fiber-Bead Hybrids',
+    gridGeometry: '8–12 around cylindrical Delica helical scale lattice',
+    drapeStiffness: 'Firm, seamless serpentine scale tube',
+    description: 'Precision slip-stitch bead crochet using cylindrical Miyuki Delica 11/0 beads so flat ends nest seamlessly like snake scales.',
+    difficulty: 'Advanced',
+    bestThread: 'C-Lon Tex 135 or bead crochet micro-cord.',
+    bestNeedle: 'Steel crochet hook 0.75–0.90 mm (#10–#12).',
+    tensionCustom: 'Firm and absolute; crochet around a drinking straw/dowel for the first 5 rounds.',
+    startingProcedure: 'Pre-string reversed Delica 11/0 sequence from the 1D stringing list.',
+    steps: [
+      'Establish an 8-to-12 bead base ring.',
+      'Anchor each Delica with a tight slip stitch, nudging the cylinder upright with your thumb so scales lock flush.',
+    ],
+    tips: ['Downsize hook immediately if core cord peeks between Delica cylinders.'],
+    failureModes: ['Round seed beads leave visible diagonal gaps compared to Delica cylinders.'],
+    rowLockingMethod: 'Decrease slip-stitch cone cemented into jewelry end caps.',
+  },
+  'Bead Crochet (Single Crochet Flat/Tube)': {
+    style: 'Bead Crochet (Single Crochet Flat/Tube)',
+    category: 'Fiber-Bead Hybrids',
+    gridGeometry: 'Exterior bead skin (supports both wide tubes and flat cuffs)',
+    drapeStiffness: 'Plush, slightly looser/taller than slip-stitch',
+    description: 'Single-crochet (UK double crochet) method where beads sit on the exterior face — supports large-circumference bangles (14–24 around) and flat crocheted panels.',
+    difficulty: 'Intermediate',
+    bestThread: 'Crochet Cotton #10 or #20; S-Lon #18.',
+    bestNeedle: 'Steel crochet hook 1.00–1.50 mm.',
+    tensionCustom: 'Even tension; expect slight thread visibility between beads (choose matching cord color).',
+    startingProcedure: 'Pre-string reversed sequence onto matching-color crochet cotton.',
+    steps: [
+      'Insert hook behind the stitch, pull up a loop, slide 1 bead close, yarn over and draw through both loops.',
+      'For flat work, turn with ch-1 and place beads on alternating/right-side passes.',
+    ],
+    tips: ['Preferred over slip-stitch for thick bangles, lighter sleeves, and coin purses.'],
+    failureModes: ['Mismatched thread color shows between single-crochet stitches.'],
+    rowLockingMethod: 'Seamless kitchener-style thread join for closed bangles or end caps for open ropes.',
+  },
+  'Kumihimo (8/16-Warp)': {
+    style: 'Kumihimo (8/16-Warp)',
+    category: 'Fiber-Bead Hybrids',
+    gridGeometry: '8-warp (90° turn) or 16-warp (45° turn) braided spiral',
+    drapeStiffness: 'Plush, heavy, kink-free braided cord',
+    description: 'Japanese disk braiding (Kongoh Gumi) where pre-strung beads drop cleanly under crossing warps to form dense braided ropes.',
+    difficulty: 'Beginner',
+    bestThread: 'S-Lon #18 or C-Lon Tex 210 (8 or 16 warps on bobbins).',
+    bestNeedle: 'Foam Kumihimo disk + 8/16 Bob-EEZ bobbins + center counterweight.',
+    tensionCustom: 'Consistent counterweight (25–45 g) keeps braid diameter uniform.',
+    startingProcedure: 'Pre-string equal bead counts onto each warp cord and wind onto bobbins.',
+    steps: [
+      '8-Warp: Bottom-left → top-left, top-right → bottom-right, drop 1 bead under the crossing warp, rotate disk 90° counter-clockwise.',
+      '16-Warp: Same swap across 8 pairs, rotating 45° counter-clockwise (~4 mm braid in S-Lon #18).',
+    ],
+    tips: ['Always tuck each bead snugly under the crossing cord before rotating the disk.'],
+    failureModes: ['Forgetting to rotate or swapping direction mid-braid creates a visible kink.'],
+    rowLockingMethod: 'Bind warp ends tightly with whipping thread, trim, and glue into end caps.',
+  },
+  'Bead Embroidery & Peyote Bezel': {
+    style: 'Bead Embroidery & Peyote Bezel',
+    category: 'Bead Embroidery',
+    gridGeometry: 'Freeform stitched foundation + even-count tubular peyote stone cage',
+    drapeStiffness: 'Rigid, sculptural brooch/cuff/pendant backing',
+    description: 'Cabochons and rivolis mounted onto rigid substrate (Lacy’s Stiff Stuff), framed with a tubular peyote bezel and backstitched fill, backed with ultrasuede and picot/brick edging.',
+    difficulty: 'Intermediate',
+    bestThread: 'FireLine 6 lb or Nymo D.',
+    bestNeedle: 'English Beading #11 or #12.',
+    tensionCustom: 'Firm bezel cinch with 15/0 rounds; flat backstitch tension.',
+    startingProcedure: 'Glue cabochon onto Lacy’s Stiff Stuff (E6000); compute even bezel count N = even_floor(π(D + 1.3)/1.3).',
+    steps: [
+      'Backstitch an even ring of 11/0 Delicas snugly around the cabochon base (2–4 beads per stitch, coming up behind last 2).',
+      'Build 2 rounds of tubular peyote in 11/0s, then 2 cinching rounds of 15/0 rounds to lock the stone.',
+      'Trim substrate, glue ultrasuede backing, and seal the perimeter with brick or picot edging.',
+    ],
+    tips: ['Use Bead-Wizard’s Cabochon Bezel calculator for exact starting counts (e.g., 14 mm = 36, 18 mm = 44–46, 25 mm = 62 Delicas).'],
+    failureModes: ['Odd bezel base counts break the 15/0 cinch round; cutting too close to foundation stitches unravels the edge.'],
+    rowLockingMethod: 'Concealed perimeter brick/picot edging locking front foundation to ultrasuede backing.',
+  },
+  'Stringing & Wirework': {
+    style: 'Stringing & Wirework',
+    category: 'Stringing & Wirework',
+    gridGeometry: 'Linear single/multi-strand cable, illusion spacing, or memory-wire coils',
+    drapeStiffness: 'Fluid drape (49-strand cable) to self-holding coil (memory wire)',
+    description: 'Direct stringing on flexible stainless steel beading wire (Beadalon 7/19/49-strand), 3-step crimping with wire guardians, French wire, and memory-wire wraps.',
+    difficulty: 'Beginner',
+    bestThread: 'Beadalon 19/49-strand (.015"–.024") or tempered Memory Wire.',
+    bestNeedle: 'Crimping pliers, round-nose pliers, flush cutters (dedicated memory-wire shears for memory wire).',
+    tensionCustom: 'Leave 1–2 mm slack before crimping so necklaces drape without kinking.',
+    startingProcedure: 'Measure target necklace/choker length, subtract clasp allowance, and add 4" working wire.',
+    steps: [
+      '3-Step Crimp: keep wires parallel (never crossed) inside crimp bead → outer jaw gentle oval → inner jaw firm crease → rotate 90° and fold round.',
+      'Protect clasp loop with a U-shaped Wire Guardian or French wire (bullion).',
+      'For Memory Wire: cut 1.5+ coils with memory-wire shears only and roll simple end loops.',
+    ],
+    tips: ['Use 49-strand wire for heavy stones or chokers that need silky drape.'],
+    failureModes: ['Using standard flush cutters on memory wire permanently notches the blades; crossing wires inside a crimp causes slippage.'],
+    rowLockingMethod: '3-step folded crimp + Wire Guardian + crimp cover.',
+  },
 };

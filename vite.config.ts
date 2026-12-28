@@ -1,36 +1,57 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: "./",
+    base: './',
     plugins: [
-      react(), 
+      react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg'],
+        includeAssets: ['icon.svg', 'data/bead-catalog.json'],
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webmanifest}'],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }) => url.pathname.endsWith('bead-catalog.json'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'bead-wizard-catalog-v1.0.0',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+              },
+            },
+          ],
+        },
         manifest: {
-          name: 'Bead Wizard',
+          name: 'Bead Wizard — Offline Pattern Studio',
           short_name: 'Bead Wizard',
-          description: 'Bead pattern development engine, project organizer, material list assessment, and visualization engine.',
+          description:
+            'Offline-first bead pattern development engine, 1,390+ SKU bead catalog, flat-to-3D wrapping system, and craft encyclopedia.',
           theme_color: '#100e2b',
           background_color: '#100e2b',
           display: 'standalone',
-          orientation: 'portrait',
+          orientation: 'any',
           icons: [
             {
               src: 'icon.svg',
               sizes: 'any',
               type: 'image/svg+xml',
-              purpose: 'any maskable'
-            }
-          ]
-        }
-      })
+              purpose: 'any maskable',
+            },
+          ],
+        },
+      }),
     ],
     resolve: {
       alias: {

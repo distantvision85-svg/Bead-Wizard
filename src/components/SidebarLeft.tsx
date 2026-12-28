@@ -1,3 +1,4 @@
+import { OFFLINE_SAMPLE_IMAGE } from '../utils/sampleImage';
 import React, { useState } from 'react';
 import { AppState, BeadingStyle, LogicEngine } from '../types';
 import { BEADING_HANDBOOK } from '../beadHandbook';
@@ -347,7 +348,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 onClick={() => {
                   setState(s => ({ 
                     ...s, 
-                    sourceImage: s.sourceImage || 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=1000&auto=format&fit=crop'
+                    sourceImage: s.sourceImage || OFFLINE_SAMPLE_IMAGE
                   }));
                 }}
                 className={`py-2 rounded px-1 text-[11px] font-bold tracking-wide transition-all cursor-pointer flex flex-col items-center justify-center gap-1 border ${

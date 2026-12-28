@@ -1,11 +1,12 @@
 {
   "name": "bead-wizard",
   "private": true,
-  "version": "0.0.3",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:catalog": "python3 tools/build_bead_catalog.py",
     "lint": "tsc --noEmit",
     "preview": "vite preview"
   },

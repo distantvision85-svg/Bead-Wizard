@@ -6,6 +6,9 @@ import { CanvasArea } from './components/CanvasArea';
 import { AppState } from './types';
 import { Menu, SlidersHorizontal, X, Settings, Check, LayoutGrid, PlusCircle, PenTool, Library, BookOpen, Sliders, Cpu, Save, Printer, Bell, Info } from 'lucide-react';
 import { processImageToGrid } from './imageProcessor';
+import { OFFLINE_SAMPLE_IMAGE } from './utils/sampleImage';
+import { loadBeadCatalog } from './data/beadCatalog';
+import { idbGet, idbSet } from './utils/offlineDb';
 
 // New screen modules
 import { SplashScreen } from './components/SplashScreen';
@@ -44,7 +47,7 @@ export default function App() {
       style: 'Peyote Stitch (Flat)',
       logicEngine: 'K-Means Clustering (Precise)',
       spacing: 1.6,
-      sourceImage: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=1000&auto=format&fit=crop',
+      sourceImage: OFFLINE_SAMPLE_IMAGE,
       activeColor: '#f87171',
       palette: [
         '#ef4444', '#b91c1c', '#7f1d1d', '#fca5a5', '#f87171',
@@ -109,8 +112,27 @@ export default function App() {
     stateRef.current = state;
   }, [state]);
 
+  // Pre-warm offline 1,390+ SKU bead catalog & listen for PWA offline-ready status
+  useEffect(() => {
+    void loadBeadCatalog();
+    void idbGet<AppState>('active-draft').then((saved) => {
+      if (saved && Array.isArray(saved.gridData) && saved.gridData.length > 0 && !localStorage.getItem('bead-wizard-project-draft')) {
+        setState((prev) => ({ ...prev, ...saved }));
+      }
+    });
+    const onOfflineReady = () => showToast('Offline mode ready — 1,390+ bead SKUs cached', 'success');
+    const onUpdateReady = () => showToast('New Bead Wizard version ready — reload to update', 'info');
+    window.addEventListener('bead-wizard-offline-ready', onOfflineReady);
+    window.addEventListener('bead-wizard-update-ready', onUpdateReady);
+    return () => {
+      window.removeEventListener('bead-wizard-offline-ready', onOfflineReady);
+      window.removeEventListener('bead-wizard-update-ready', onUpdateReady);
+    };
+  }, []);
+
   const saveProject = () => {
     try {
+      void idbSet('active-draft', stateRef.current);
       localStorage.setItem('bead-wizard-project-draft', JSON.stringify(stateRef.current));
       showToast('Project Draft Saved!', 'success');
     } catch (e) {
@@ -231,7 +253,11 @@ export default function App() {
           contrast: state.contrast,
           saturation: state.saturation,
           rotation: state.rotation,
-          fitMode: state.fitMode
+          fitMode: state.fitMode,
+          style: state.style,
+          material: state.material,
+          ditherMode: state.ditherMode,
+          despeckle: state.despeckle
         },
         (newGrid) => {
           setState(s => ({ ...s, gridData: newGrid }));
@@ -538,7 +564,10 @@ export default function App() {
                     cols: config.cols,
                     rows: config.rows,
                     gridData: initialData,
-                    sourceImage: null
+                    sourceImage: null,
+                    simulationGeometry: config.simulationGeometry || s.simulationGeometry,
+                    targetFormLabel: config.targetFormLabel,
+                    closureInstructions: config.closureInstructions
                   }));
 
                   setCurrScreen('editor');
@@ -572,7 +601,19 @@ export default function App() {
               />
             )}
             {currScreen === 'handbook' && (
-              <HandbookView />
+              <HandbookView
+                activePalette={state.palette}
+                onAddColorToPalette={(hex, label) => {
+                  setState((s) => ({
+                    ...s,
+                    activeColor: hex,
+                    palette: s.palette.some((p) => p.toLowerCase() === hex.toLowerCase())
+                      ? s.palette
+                      : [...s.palette, hex],
+                  }));
+                  showToast(`Added ${label || hex} to active palette`, 'success');
+                }}
+              />
             )}
           </motion.div>
         )}
