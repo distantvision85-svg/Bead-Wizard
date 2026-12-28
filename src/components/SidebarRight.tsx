@@ -41,7 +41,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
         <div className="mb-4">
           <label className="block text-[13px] mb-1.5 text-slate-300">Active Stitch</label>
           <select 
-            className="w-full bg-[#052326]lack/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all"
+            className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all"
             value={state.stitchType}
             onChange={(e) => setState(s => ({ ...s, stitchType: e.target.value as StitchType }))}
           >
@@ -54,7 +54,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
         <div className="mb-4">
           <label className="block text-[13px] mb-1.5 text-slate-300">Bead Material</label>
           <select 
-            className="w-full bg-[#052326]lack/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all cursor-pointer"
+            className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all cursor-pointer"
             value={state.material}
             onChange={(e) => {
               const selectedMaterial = e.target.value as BeadMaterial;
@@ -113,7 +113,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
           </select>
         </div>
 
-        <div className="mt-6 p-3 border border-dashed border-white/15 rounded-lg bg-[#052326]lack/10">
+        <div className="mt-6 p-3 border border-dashed border-white/15 rounded-lg bg-black/10">
           <h4 className="text-[13px] font-medium mb-2 text-teal-200">Pattern Stats</h4>
           <div className="flex justify-between text-xs text-slate-300 mb-1">
             <span>Dimensions</span>

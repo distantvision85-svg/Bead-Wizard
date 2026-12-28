@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SidebarLeft } from './components/SidebarLeft';
 import { SidebarRight } from './components/SidebarRight';
@@ -104,24 +104,38 @@ export default function App() {
     return defaultState;
   });
 
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   const saveProject = () => {
-    localStorage.setItem('bead-wizard-project-draft', JSON.stringify(state));
-    showToast('Project Draft Saved!', 'success');
+    try {
+      localStorage.setItem('bead-wizard-project-draft', JSON.stringify(stateRef.current));
+      showToast('Project Draft Saved!', 'success');
+    } catch (e) {
+      console.warn('Failed to save project draft:', e);
+      showToast('Storage quota exceeded — could not save draft', 'error');
+    }
   };
 
   useEffect(() => {
     if (state.autoSaveInterval === 'manual') return;
-    
+
     let timeMs = 60000;
     if (state.autoSaveInterval === '30s') timeMs = 30000;
     if (state.autoSaveInterval === '5m') timeMs = 300000;
 
     const interval = setInterval(() => {
-      localStorage.setItem('bead-wizard-project-draft', JSON.stringify(state));
+      try {
+        localStorage.setItem('bead-wizard-project-draft', JSON.stringify(stateRef.current));
+      } catch (e) {
+        console.warn('Auto-save failed:', e);
+      }
     }, timeMs);
-    
+
     return () => clearInterval(interval);
-  }, [state, state.autoSaveInterval]);
+  }, [state.autoSaveInterval]);
 
   useEffect(() => {
     if (state.themePreference === '#052326') {
@@ -269,7 +283,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.9 }}
             className={`fixed top-4 left-1/2 -translate-x-1/2 z-[999] px-4 py-2.5 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.4)] flex items-center gap-2 border font-bold text-sm tracking-wide ${
-              toast.type === 'success' ? 'bg-[#052326]merald-950/90 border-emerald-500/50 text-emerald-200' :
+              toast.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200' :
               toast.type === 'error' ? 'bg-red-950/90 border-red-500/50 text-red-200' :
               'bg-slate-900/90 border-slate-600/50 text-slate-200'
             }`}
@@ -357,7 +371,7 @@ export default function App() {
               </button>
               <button 
                 onClick={() => setPrintModeActive(true)}
-                className="hidden sm:flex px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-[#052326]lue-500/20 hover:bg-[#052326]lue-500/30 text-blue-200 border border-blue-500/30 cursor-pointer items-center gap-1.5"
+                className="hidden sm:flex px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-500/30 cursor-pointer items-center gap-1.5"
                 title="Print Concept Map & Instructions"
               >
                 <Printer size={14} />
@@ -567,7 +581,7 @@ export default function App() {
 
       {/* Preferences Settings Modal */}
       {settingsPageOpen && (
-        <div className="fixed inset-0 bg-[#052326]lack/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-[#031d20] border border-white/10 rounded-2xl w-full max-w-[550px] overflow-hidden shadow-2xl shrink-0">
             {/* Modal Header */}
             <div className="px-6 py-4 bg-teal-950/25 border-b border-white/10 flex items-center justify-between">
@@ -588,7 +602,7 @@ export default function App() {
               {/* Option 1: Measurement Unit Standard */}
               <div className="space-y-1.5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Artisan Sizing Standard</label>
-                <div className="grid grid-cols-2 gap-2 p-1 bg-[#052326]lack/40 rounded-xl border border-white/5">
+                <div className="grid grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/5">
                   <button
                     onClick={() => setState(s => ({ ...s, unitSystem: 'metric' }))}
                     className={`py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
@@ -628,7 +642,7 @@ export default function App() {
                   step="0.05"
                   value={state.calibrationOffset !== undefined ? state.calibrationOffset : 0.0}
                   onChange={(e) => setState(s => ({ ...s, calibrationOffset: parseFloat(e.target.value) }))}
-                  className="w-full h-1 bg-[#052326]lack/40 rounded accent-teal-500 cursor-pointer"
+                  className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
                 />
                 <p className="text-[10px] text-slate-400">
                   Compensates virtual spacing for stitch needle size, locking wraps, and draw friction.
@@ -636,7 +650,7 @@ export default function App() {
               </div>
 
               {/* Option 2.5: Dynamic Spacing spectrum limits */}
-              <div className="space-y-2 bg-[#052326]lack/20 p-3.5 rounded-xl border border-white/5">
+              <div className="space-y-2 bg-black/20 p-3.5 rounded-xl border border-white/5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">
                   Interactive Spacing Bounds
                 </label>
@@ -672,7 +686,7 @@ export default function App() {
                           };
                         });
                       }}
-                      className="w-full h-1 bg-[#052326]lack/40 rounded accent-teal-500 cursor-pointer"
+                      className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
                     />
                   </div>
 
@@ -707,7 +721,7 @@ export default function App() {
                           };
                         });
                       }}
-                      className="w-full h-1 bg-[#052326]lack/40 rounded accent-teal-500 cursor-pointer"
+                      className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
                     />
                   </div>
                 </div>
@@ -719,7 +733,7 @@ export default function App() {
               {/* Option 3: Auto Save Draft Interval */}
               <div className="space-y-1.5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Draft Auto-Save Frequency</label>
-                <div className="grid grid-cols-4 gap-1 bg-[#052326]lack/40 p-1 rounded-lg border border-white/5 text-[11px] text-slate-300">
+                <div className="grid grid-cols-4 gap-1 bg-black/40 p-1 rounded-lg border border-white/5 text-[11px] text-slate-300">
                   {['30s', '1m', '5m', 'manual'].map((interval) => (
                     <button
                       key={interval}
@@ -752,7 +766,7 @@ export default function App() {
                       className={`flex items-center gap-1.5 p-2 rounded-lg border transition-all text-left text-xs text-slate-200 cursor-pointer ${
                         (state.themePreference || '#023c40') === t.hex
                           ? 'bg-teal-600/15 border-teal-500/40 text-teal-200 font-bold'
-                          : 'bg-[#052326]lack/20 border-white/5 hover:border-white/10'
+                          : 'bg-black/20 border-white/5 hover:border-white/10'
                       }`}
                     >
                       <div className="w-3.5 h-3.5 rounded-full border border-white/10 shrink-0" style={{ backgroundColor: t.hex }} />
@@ -765,7 +779,7 @@ export default function App() {
               {/* Option 5: DPI Export Resolution & Format */}
               <div className="space-y-1.5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Pattern Export Configuration</label>
-                <div className="grid grid-cols-2 gap-2 p-1 bg-[#052326]lack/40 rounded-xl border border-white/5 mb-2">
+                <div className="grid grid-cols-2 gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-2">
                   <button
                     onClick={() => setState(s => ({ ...s, exportDpi: '150' }))}
                     className={`py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
@@ -787,7 +801,7 @@ export default function App() {
                     300 DPI
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2 p-1 bg-[#052326]lack/40 rounded-xl border border-white/5">
+                <div className="grid grid-cols-3 gap-2 p-1 bg-black/40 rounded-xl border border-white/5">
                   {(['pdf', 'png', 'svg'] as const).map(format => (
                     <button
                       key={format}
@@ -808,7 +822,7 @@ export default function App() {
                     id="includeSummary"
                     checked={state.exportIncludeSummary ?? true} 
                     onChange={(e) => setState(s => ({ ...s, exportIncludeSummary: e.target.checked }))}
-                    className="accent-teal-500 bg-[#052326]lack/40 cursor-pointer"
+                    className="accent-teal-500 bg-black/40 cursor-pointer"
                   />
                   <label htmlFor="includeSummary" className="text-[10px] text-slate-300 cursor-pointer">Include comprehensive bead color inventory chart</label>
                 </div>
@@ -817,7 +831,7 @@ export default function App() {
               {/* Option 6: Interface Accessibilities */}
               <div className="space-y-1.5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Interface Scaling & Accessibility</label>
-                <div className="grid grid-cols-3 gap-2 p-1 bg-[#052326]lack/40 rounded-xl border border-white/5 mb-2">
+                <div className="grid grid-cols-3 gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-2">
                   {(['compact', 'comfortable', 'spacious'] as const).map(density => (
                     <button
                       key={density}
@@ -832,7 +846,7 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center justify-between p-3 bg-[#052326]lack/40 rounded-xl border border-white/5 mb-2">
+                <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/5 mb-2">
                   <div>
                     <label className="text-[11px] font-bold text-slate-200 block">High Contrast Mode</label>
                     <p className="text-[9px] text-slate-400 font-medium">Maximizes readability of bead textures.</p>
@@ -849,7 +863,7 @@ export default function App() {
                   </button>
                 </div>
                 
-                <div className="grid grid-cols-4 gap-1 p-1 bg-[#052326]lack/40 rounded-xl border border-white/5">
+                <div className="grid grid-cols-4 gap-1 p-1 bg-black/40 rounded-xl border border-white/5">
                   {(['none', 'protanopia', 'deuteranopia', 'tritanopia'] as const).map(mode => (
                     <button
                       key={mode}
@@ -867,7 +881,7 @@ export default function App() {
               </div>
 
               {/* Option 7: Help System Dialog */}
-              <div className="flex items-center justify-between p-3 bg-[#052326]lack/40 rounded-xl border border-white/5">
+              <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/5">
                 <div>
                   <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Artisan Guidelines Overlay</label>
                   <p className="text-[10px] text-slate-400 font-medium">Display active tutor tooltips & live material tips inside panels.</p>
@@ -888,7 +902,7 @@ export default function App() {
               <div className="space-y-1.5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Interaction Feedback</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="flex items-center justify-between p-2.5 bg-[#052326]lack/40 rounded-xl border border-white/5">
+                  <div className="flex items-center justify-between p-2.5 bg-black/40 rounded-xl border border-white/5">
                     <label className="text-[11px] font-bold text-slate-200">Haptics</label>
                     <button
                       onClick={() => setState(s => ({ ...s, enableHaptics: !s.enableHaptics }))}
@@ -901,7 +915,7 @@ export default function App() {
                       <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
                     </button>
                   </div>
-                  <div className="flex items-center justify-between p-2.5 bg-[#052326]lack/40 rounded-xl border border-white/5">
+                  <div className="flex items-center justify-between p-2.5 bg-black/40 rounded-xl border border-white/5">
                     <label className="text-[11px] font-bold text-slate-200">Audio Cues</label>
                     <button
                       onClick={() => setState(s => ({ ...s, enableAudio: !s.enableAudio }))}
@@ -920,7 +934,7 @@ export default function App() {
               {/* Option 9: Workspace Snapping Rules */}
               <div className="space-y-1.5">
                 <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Grid Snapping Rules</label>
-                <div className="grid grid-cols-4 gap-1 p-1 bg-[#052326]lack/40 rounded-xl border border-white/5">
+                <div className="grid grid-cols-4 gap-1 p-1 bg-black/40 rounded-xl border border-white/5">
                   {(['off', 'low', 'medium', 'high'] as const).map(tolerance => (
                     <button
                       key={tolerance}
@@ -950,7 +964,7 @@ export default function App() {
                        dlAnchorElem.setAttribute("download", `bead-wizard-backup-${new Date().toISOString().slice(0,10)}.json`);
                        dlAnchorElem.click();
                      }}
-                     className="flex-1 py-2 bg-[#052326]lue-950/40 hover:bg-[#052326]lue-900/60 border border-blue-900/50 rounded-lg text-xs font-bold text-blue-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
+                     className="flex-1 py-2 bg-blue-950/40 hover:bg-blue-900/60 border border-blue-900/50 rounded-lg text-xs font-bold text-blue-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
                    >
                      Export Backup
                    </button>
@@ -982,7 +996,7 @@ export default function App() {
                        };
                        input.click();
                      }}
-                     className="flex-1 py-2 bg-[#052326]merald-950/40 hover:bg-[#052326]merald-900/60 border border-emerald-900/50 rounded-lg text-xs font-bold text-emerald-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
+                     className="flex-1 py-2 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-900/50 rounded-lg text-xs font-bold text-emerald-300 uppercase tracking-wider cursor-pointer transition-all flex justify-center items-center gap-1.5"
                    >
                      Restore Backup
                    </button>
@@ -1005,7 +1019,7 @@ export default function App() {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 bg-[#052326]lack/30 border-t border-white/10 flex justify-end items-center gap-2">
+            <div className="px-6 py-4 bg-black/30 border-t border-white/10 flex justify-end items-center gap-2">
               <button
                 onClick={() => setSettingsPageOpen(false)}
                 className="px-4 py-2 bg-teal-500 hover:bg-teal-400 text-[#022a30] rounded-lg text-xs font-extrabold shadow-md cursor-pointer flex items-center gap-1.5 transition-all duration-150 active:scale-95 animate-pulse-subtle"

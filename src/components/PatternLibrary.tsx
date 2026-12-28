@@ -662,7 +662,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
             placeholder="Search patterns..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-[#052326]lack/40 border border-white/10 rounded-lg text-xs placeholder-slate-500 focus:outline-none focus:border-teal-500/50 transition-colors"
+            className="w-full pl-9 pr-4 py-2 bg-black/40 border border-white/10 rounded-lg text-xs placeholder-slate-500 focus:outline-none focus:border-teal-500/50 transition-colors"
           />
         </div>
 
@@ -671,7 +671,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="w-full bg-[#052326]lack/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-350 focus:outline-none cursor-pointer"
+            className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-350 focus:outline-none cursor-pointer"
           >
             {categories.map(cat => (
               <option key={cat} value={cat} className="bg-[#031d20]">{cat} Category</option>
@@ -684,7 +684,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
           <select
             value={filterDifficulty}
             onChange={(e) => setFilterDifficulty(e.target.value)}
-            className="w-full bg-[#052326]lack/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-350 focus:outline-none cursor-pointer"
+            className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-350 focus:outline-none cursor-pointer"
           >
             {difficulties.map(diff => (
               <option key={diff} value={diff} className="bg-[#031d20]">{diff} Level</option>
@@ -776,7 +776,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
                     onClick={() => onLoadPattern(pat)}
                     className={`w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       isActive 
-                        ? 'bg-[#052326]merald-500/10 text-emerald-300 border border-emerald-500/35 font-extrabold'
+                        ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/35 font-extrabold'
                         : 'bg-white/5 hover:bg-teal-600/35 text-slate-250 hover:text-white border border-white/10 hover:border-teal-500/30'
                     }`}
                   >

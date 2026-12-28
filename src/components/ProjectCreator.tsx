@@ -161,7 +161,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
               required
               value={name} 
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-[#052326]lack/40 border border-white/10 focus:border-teal-500/50 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all"
+              className="w-full bg-black/40 border border-white/10 focus:border-teal-500/50 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all"
               placeholder="e.g. Wixárika Sun Pendant, Sacred Spiral Bangle..."
             />
           </div>
@@ -173,7 +173,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
               <select
                 value={style}
                 onChange={(e) => setStyle(e.target.value as BeadingStyle)}
-                className="w-full bg-[#052326]lack/40 hover:bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none cursor-pointer"
+                className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none cursor-pointer"
               >
                 {beadingStyles.map(st => (
                   <option key={st} value={st} className="bg-[#031d20]">{st}</option>
@@ -187,7 +187,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
               <select
                 value={material}
                 onChange={(e) => handleMaterialChange(e.target.value as BeadMaterial)}
-                className="w-full bg-[#052326]lack/40 hover:bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none cursor-pointer"
+                className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white outline-none cursor-pointer"
               >
                 {beadMaterials.map(mat => (
                   <option key={mat} value={mat} className="bg-[#031d20]">{mat}</option>
@@ -197,7 +197,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
           </div>
 
           {/* Grid Dimension sliders */}
-          <div className="p-4 bg-[#052326]lack/20 rounded-xl border border-white/5 space-y-4">
+          <div className="p-4 bg-black/20 rounded-xl border border-white/5 space-y-4">
             <div className="text-[11px] font-extrabold text-slate-400 tracking-wider uppercase mb-1">Canvas Resolution Limits</div>
             
             <div className="grid grid-cols-2 gap-4">
@@ -212,7 +212,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
                   max="200"
                   value={cols} 
                   onChange={(e) => setCols(parseInt(e.target.value))}
-                  className="w-full h-1 bg-[#052326]lack/40 rounded accent-teal-500 cursor-pointer"
+                  className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
                 />
               </div>
 
@@ -227,7 +227,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
                   max="400"
                   value={rows} 
                   onChange={(e) => setRows(parseInt(e.target.value))}
-                  className="w-full h-1 bg-[#052326]lack/40 rounded accent-teal-500 cursor-pointer"
+                  className="w-full h-1 bg-black/40 rounded accent-teal-500 cursor-pointer"
                 />
               </div>
             </div>
@@ -250,7 +250,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
                   className={`py-2 px-1 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
                     seedPattern === pat.id
                       ? 'bg-teal-600/20 text-teal-200 border-teal-500/35 font-extrabold'
-                      : 'bg-[#052326]lack/20 border-white/5 text-slate-400 hover:text-white'
+                      : 'bg-black/20 border-white/5 text-slate-400 hover:text-white'
                   }`}
                 >
                   {pat.label}
@@ -284,7 +284,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
             
             <div className="space-y-3">
               {PRESET_CATEGORIES.map(category => (
-                <div key={category.category} className="border border-white/5 rounded-xl overflow-hidden bg-[#052326]lack/20">
+                <div key={category.category} className="border border-white/5 rounded-xl overflow-hidden bg-black/20">
                   <button 
                     type="button"
                     onClick={() => setOpenPresetCategory(openPresetCategory === category.category ? null : category.category)}
@@ -295,12 +295,12 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
                   </button>
                   
                   {openPresetCategory === category.category && (
-                    <div className="p-2 space-y-2 bg-[#052326]lack/40">
+                    <div className="p-2 space-y-2 bg-black/40">
                       {category.items.map(pres => (
                         <div 
                           key={pres.name}
                           onClick={() => loadPreset(pres.cols, pres.rows)}
-                          className="bg-[#052326]lack/25 hover:bg-teal-950/30 border border-white/5 hover:border-teal-500/30 p-3 rounded-lg cursor-pointer transition-all flex items-center justify-between gap-3 text-left"
+                          className="bg-black/25 hover:bg-teal-950/30 border border-white/5 hover:border-teal-500/30 p-3 rounded-lg cursor-pointer transition-all flex items-center justify-between gap-3 text-left"
                         >
                           <div className="space-y-1">
                             <strong className="text-xs text-white block font-bold group-hover:text-teal-300">{pres.name}</strong>

@@ -504,7 +504,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
       {/* Top action row containing just a clean settings button and reset/orbit shortcuts */}
       <div className="absolute top-3 left-3 right-3 shrink-0 z-30 flex items-center justify-between pointer-events-none">
         {/* Left side: minimal badge */}
-        <div className="flex items-center gap-1.5 bg-[#052326]lack/60 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 pointer-events-auto">
+        <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 pointer-events-auto">
           <Rotate3d size={13} className="text-teal-400 animate-pulse" />
           <span className="text-[10px] font-mono font-bold tracking-wider text-slate-300">
             {geometry === 'Cylinder' ? 'CYLINDRICAL TUBE' : geometry === 'Flat Roll' ? 'FLAT SCROLL' : 'ART BOARD'} 3D
@@ -518,7 +518,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
             className={`px-3 py-1.5 rounded-lg text-xs font-bold tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
               isSettingsOpen
                 ? 'bg-teal-600 text-white shadow-[0_0_15px_rgba(20, 184, 166, 0.4)] border border-teal-500'
-                : 'bg-[#052326]lack/60 hover:bg-[#052326]lack/80 text-slate-350 hover:text-white border border-white/10'
+                : 'bg-black/60 hover:bg-black/80 text-slate-350 hover:text-white border border-white/10'
             }`}
           >
             <Settings size={14} className={isSettingsOpen ? 'animate-spin' : ''} />
@@ -552,7 +552,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Cylinder' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
-                    : 'bg-[#052326]lack/30 text-slate-400 border border-transparent hover:text-slate-200'
+                    : 'bg-black/30 text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
                 <Rotate3d size={11} className="text-teal-400" />
@@ -564,7 +564,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Flat Roll' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
-                    : 'bg-[#052326]lack/30 text-slate-400 border border-transparent hover:text-slate-200'
+                    : 'bg-black/30 text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
                 <Layers size={11} className="text-teal-400" />
@@ -576,7 +576,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Board' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
-                    : 'bg-[#052326]lack/30 text-slate-400 border border-transparent hover:text-slate-200'
+                    : 'bg-black/30 text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
                 <Tv size={11} className="text-teal-400" />
@@ -588,7 +588,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           {/* Section 2: Bead Gloss Finish */}
           <div className="flex flex-col gap-1.5">
             <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Bead Finish (Specular)</label>
-            <div className="grid grid-cols-3 gap-1 bg-[#052326]lack/40 p-0.5 rounded-lg border border-white/5">
+            <div className="grid grid-cols-3 gap-1 bg-black/40 p-0.5 rounded-lg border border-white/5">
               {(['high', 'satin', 'matte'] as const).map(style => (
                 <button
                   key={style}
@@ -606,7 +606,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           </div>
 
           {/* Section 3: Configuration controls (Scale & Auto-Orbit) */}
-          <div className="flex flex-col gap-2 bg-[#052326]lack/35 p-2 px-2.5 rounded-lg border border-white/5">
+          <div className="flex flex-col gap-2 bg-black/35 p-2 px-2.5 rounded-lg border border-white/5">
             {/* Grid Scale slider */}
             <div className="flex flex-col gap-1">
               <div className="flex justify-between text-[9px] uppercase font-bold tracking-wider text-slate-450">
@@ -620,7 +620,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 step="0.05"
                 value={scaleFactor}
                 onChange={(e) => setScaleFactor(parseFloat(e.target.value))}
-                className="w-full h-1 bg-[#052326]lack rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                className="w-full h-1 bg-black rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
               />
             </div>
 
@@ -687,14 +687,14 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
       <div className="absolute bottom-4 right-4 z-30 flex flex-col gap-2">
         <button
           onClick={() => setScaleFactor((prev) => Math.min(2.5, prev + 0.15))}
-          className="w-10 h-10 rounded-full bg-[#052326]lack/60 hover:bg-teal-600 backdrop-blur-md border border-white/10 text-white font-bold text-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none"
+          className="w-10 h-10 rounded-full bg-black/60 hover:bg-teal-600 backdrop-blur-md border border-white/10 text-white font-bold text-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none"
           title="Zoom In (+)"
         >
           +
         </button>
         <button
           onClick={() => setScaleFactor((prev) => Math.max(0.4, prev - 0.15))}
-          className="w-10 h-10 rounded-full bg-[#052326]lack/60 hover:bg-teal-600 backdrop-blur-md border border-white/10 text-white font-bold text-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none"
+          className="w-10 h-10 rounded-full bg-black/60 hover:bg-teal-600 backdrop-blur-md border border-white/10 text-white font-bold text-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none"
           title="Zoom Out (-)"
         >
           −

@@ -146,7 +146,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
               <div 
                 key={palette.name}
                 onClick={() => setSelectedPalette(pIdx)}
-                className={`bg-[#052326]lack/25 hover:bg-teal-950/20 border p-3.5 rounded-xl cursor-pointer transition-all flex flex-col gap-2.5 ${
+                className={`bg-black/25 hover:bg-teal-950/20 border p-3.5 rounded-xl cursor-pointer transition-all flex flex-col gap-2.5 ${
                   selectedPalette === pIdx 
                     ? 'border-teal-500 shadow-[0_0_10px_rgba(20, 184, 166, 0.1)]' 
                     : 'border-white/5 hover:border-white/10'
@@ -206,7 +206,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
                   className={`py-2 px-1 text-[11px] font-bold tracking-wide rounded-lg border text-center transition-all cursor-pointer ${
                     activeMotif === motif.id 
                       ? 'bg-teal-600/20 text-teal-200 border-teal-500/30 font-extrabold'
-                      : 'bg-[#052326]lack/25 border-white/5 text-slate-400 hover:text-slate-200'
+                      : 'bg-black/25 border-white/5 text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {motif.label}
@@ -231,11 +231,11 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
             </div>
 
             {themeStatus ? (
-              <div className="p-3 bg-[#052326]g-teal-950/25 border border-teal-500/10 rounded-lg text-xs text-teal-200 font-medium animate-pulse">
+              <div className="p-3 bg-teal-950/25 border border-teal-500/10 rounded-lg text-xs text-teal-200 font-medium animate-pulse">
                 {themeStatus}
               </div>
             ) : (
-              <div className="p-3 bg-[#052326]lack/20 rounded-lg text-xs text-slate-400 leading-relaxed font-normal">
+              <div className="p-3 bg-black/20 rounded-lg text-xs text-slate-400 leading-relaxed font-normal">
                 No active development seeds generated in this cycle. Select a motif, click Inject, then jump to the Project Editor to modify thread styles.
               </div>
             )}

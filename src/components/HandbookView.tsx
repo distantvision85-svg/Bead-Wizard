@@ -18,7 +18,7 @@ export const HandbookView: React.FC = () => {
 
   const getDifficultyBadgeColor = (diff: string) => {
     switch (diff) {
-      case 'Beginner': return 'bg-[#052326]merald-500/10 text-emerald-300 border-emerald-500/20';
+      case 'Beginner': return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20';
       case 'Intermediate': return 'bg-amber-500/10 text-amber-300 border-amber-500/20';
       case 'Advanced': return 'bg-rose-500/10 text-rose-300 border-rose-500/20';
       default: return 'bg-teal-500/10 text-teal-300 border-teal-500/20';
@@ -68,7 +68,7 @@ export const HandbookView: React.FC = () => {
 
             <div className="space-y-2">
               <h3 className="text-xl font-bold text-white tracking-tight">{activeHandbook.style}</h3>
-              <p className="text-xs text-slate-300 leading-relaxed font-normal bg-[#052326]lack/20 p-3 rounded-xl border border-white/[0.03]">
+              <p className="text-xs text-slate-300 leading-relaxed font-normal bg-black/20 p-3 rounded-xl border border-white/[0.03]">
                 {activeHandbook.description}
               </p>
             </div>
@@ -133,7 +133,7 @@ export const HandbookView: React.FC = () => {
           </div>
 
           {/* Row turns locking strategy */}
-          <div className="p-4 bg-[#052326]lack/45 rounded-xl border border-white/5 space-y-1.5">
+          <div className="p-4 bg-black/45 rounded-xl border border-white/5 space-y-1.5">
             <h5 className="text-[10px] text-[#93c5fd] font-extrabold uppercase tracking-widest">Row-Locking Method Indicator:</h5>
             <p className="text-xs text-slate-300 leading-relaxed">
               {activeHandbook.rowLockingMethod}

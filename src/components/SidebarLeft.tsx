@@ -290,7 +290,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   return (
     <aside className="flex flex-col gap-4 flex-1 h-full w-full min-h-0">
       {/* Tab Switcher */}
-      <div className="flex bg-[#052326]lack/30 p-1 rounded-lg border border-white/10 shrink-0">
+      <div className="flex bg-black/30 p-1 rounded-lg border border-white/10 shrink-0">
         <button
           onClick={() => setActiveTab('plan')}
           className={`flex-1 py-1.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
@@ -322,7 +322,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             <span className="text-[10px] uppercase font-bold tracking-wider text-teal-300 block">
               Design Workflow Mode
             </span>
-            <div className="grid grid-cols-2 gap-2 bg-[#052326]lack/40 p-1 rounded-lg border border-white/5">
+            <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-lg border border-white/5">
               <button
                 type="button"
                 onClick={() => {
@@ -396,7 +396,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             </div>
 
             {/* Flat / Imperial Toggle Button Row */}
-            <div className="grid grid-cols-2 gap-1.5 bg-[#052326]lack/40 p-1 rounded-lg border border-white/5">
+            <div className="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-lg border border-white/5">
               <button
                 type="button"
                 onClick={() => handleUnitToggle('metric')}
@@ -422,7 +422,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             </div>
 
             {/* Lighter Case Presets */}
-            <div className="bg-[#052326]lack/35 p-3 rounded-lg border border-white/5 space-y-2 mt-0.5">
+            <div className="bg-black/35 p-3 rounded-lg border border-white/5 space-y-2 mt-0.5">
               <div className="flex items-center gap-1.5 justify-between">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-teal-300 flex items-center gap-1">
                   <Flame size={12} className="text-orange-400" />
@@ -499,7 +499,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             <div>
               <label className="block text-[11px] mb-1 text-slate-300 font-medium">Beading Style / Method</label>
               <select 
-                className="w-full bg-[#052326]lack/20 border border-white/15 p-2 rounded-md text-white text-xs outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all cursor-pointer"
+                className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-xs outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all cursor-pointer"
                 value={state.style}
                 onChange={(e) => {
                   const sType = e.target.value as BeadingStyle;
@@ -520,7 +520,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             {/* Spec Mode Option Selector (Bead Count Grid vs. Physical dimensions) */}
             <div className="flex flex-col gap-1">
               <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">Sizing Driver</label>
-              <div className="grid grid-cols-2 gap-1 bg-[#052326]lack/40 p-0.5 rounded-md border border-white/5">
+              <div className="grid grid-cols-2 gap-1 bg-black/40 p-0.5 rounded-md border border-white/5">
                 <button
                   type="button"
                   onClick={() => handleSpecModeToggle('coordinates')}
@@ -561,7 +561,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                         const val = Math.max(5, Math.min(100, parseInt(e.target.value) || 5));
                         setState(s => ({ ...s, cols: val, gridData: s.sourceImage ? s.gridData : Array(val * s.rows).fill('rgba(255,255,255,0.05)') }));
                       }}
-                      className="w-full bg-[#052326]lack/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
+                      className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
                     />
                   </div>
                   <div>
@@ -574,7 +574,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                         const val = Math.max(5, Math.min(100, parseInt(e.target.value) || 5));
                         setState(s => ({ ...s, rows: val, gridData: s.sourceImage ? s.gridData : Array(s.cols * val).fill('rgba(255,255,255,0.05)') }));
                       }}
-                      className="w-full bg-[#052326]lack/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
+                      className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
                     />
                   </div>
                 </div>
@@ -622,7 +622,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     {/* Circle target toggle */}
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] text-slate-400 font-medium">Target Circular Cylinder Axis</label>
-                      <div className="grid grid-cols-2 gap-1 bg-[#052326]lack/50 p-0.5 rounded border border-white/5">
+                      <div className="grid grid-cols-2 gap-1 bg-black/50 p-0.5 rounded border border-white/5">
                         <button
                           type="button"
                           onClick={() => handleTubularTypeChange('inner')}
@@ -667,13 +667,13 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                           const val = parseFloat(e.target.value);
                           handleTubularDiameterChange(isImperial ? val * INCH_TO_MM : val);
                         }}
-                        className="w-full h-1 bg-[#052326]lack/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
+                        className="w-full h-1 bg-black/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
                       />
 
                       {/* Dropdown & Numeric Inputs combo for Lighter/Tube diameters */}
                       <div className="flex gap-2 items-center">
                         <select
-                          className="flex-1 bg-[#052326]lack/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
+                          className="flex-1 bg-black/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
                           value={[6, 10, 15, 16.5, 20, 22, 25, 31.8].includes(tubularTargetDiameter) ? tubularTargetDiameter.toString() : 'custom'}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -730,12 +730,12 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                           const val = parseFloat(e.target.value);
                           handleTubularLengthChange(isImperial ? val * INCH_TO_MM : val);
                         }}
-                        className="w-full h-1 bg-[#052326]lack/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
+                        className="w-full h-1 bg-black/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
                       />
 
                       <div className="flex gap-2 items-center">
                         <select
-                          className="flex-1 bg-[#052326]lack/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
+                          className="flex-1 bg-black/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
                           value={[36.5, 44, 48, 52, 60, 62, 100, 150, 200].includes(tubularTargetLength) ? tubularTargetLength.toString() : 'custom'}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -796,12 +796,12 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                           const val = parseFloat(e.target.value);
                           handleFlatWidthChange(isImperial ? val * INCH_TO_MM : val);
                         }}
-                        className="w-full h-1 bg-[#052326]lack/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
+                        className="w-full h-1 bg-black/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
                       />
 
                       <div className="flex gap-2 items-center">
                         <select
-                          className="flex-1 bg-[#052326]lack/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
+                          className="flex-1 bg-black/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
                           value={[10, 25, 40, 50, 75, 100, 150].includes(flatTargetWidth) ? flatTargetWidth.toString() : 'custom'}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -857,12 +857,12 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                           const val = parseFloat(e.target.value);
                           handleFlatLengthChange(isImperial ? val * INCH_TO_MM : val);
                         }}
-                        className="w-full h-1 bg-[#052326]lack/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
+                        className="w-full h-1 bg-black/45 rounded appearance-none cursor-pointer accent-teal-500 touch-none mb-2"
                       />
 
                       <div className="flex gap-2 items-center">
                         <select
-                          className="flex-1 bg-[#052326]lack/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
+                          className="flex-1 bg-black/40 border border-white/10 p-1 rounded text-slate-300 text-[11px] outline-none cursor-pointer"
                           value={[25, 50, 75, 100, 150, 200].includes(flatTargetLength) ? flatTargetLength.toString() : 'custom'}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -903,7 +903,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <span>Selected Bead Size:</span>
                     <span className="font-bold text-slate-300 font-mono font-mono">{beadSize} mm</span>
                   </div>
-                  <div className="flex justify-between font-mono bg-[#052326]lack/30 p-1.5 rounded text-[11px] text-teal-300">
+                  <div className="flex justify-between font-mono bg-black/30 p-1.5 rounded text-[11px] text-teal-300">
                     <span>Derived Bead Grid:</span>
                     <span>{state.cols} Cols × {state.rows} Rows</span>
                   </div>
@@ -924,7 +924,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </div>
 
                 {/* Sizing presets button line */}
-                <div className="grid grid-cols-3 gap-1.5 mb-2.5 p-1 bg-[#052326]lack/40 rounded-lg border border-white/5">
+                <div className="grid grid-cols-3 gap-1.5 mb-2.5 p-1 bg-black/40 rounded-lg border border-white/5">
                   {[
                     { key: 'tight', label: 'Tight', value: minSpacingBound },
                     { key: 'medium', label: 'Medium', value: parseFloat(((minSpacingBound + maxSpacingBound) / 2).toFixed(2)) },
@@ -976,7 +976,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   min={minSpacingBound} 
                   max={maxSpacingBound} 
                   step="0.05"
-                  className="w-full h-1 bg-[#052326]lack/45 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                  className="w-full h-1 bg-black/45 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                   value={state.spacing}
                   onChange={(e) => {
                     const newSpacing = parseFloat(e.target.value);
@@ -1015,7 +1015,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </div>
 
                 {/* Dynamic spacing physical indicator */}
-                <div className="flex flex-col gap-1.5 p-2 bg-[#052326]lack/25 rounded-lg border border-white/5 mt-2.5">
+                <div className="flex flex-col gap-1.5 p-2 bg-black/25 rounded-lg border border-white/5 mt-2.5">
                   <div className="flex justify-between items-center text-[9px] text-slate-400">
                     <span>Stitch Physics Indicator:</span>
                     <span className="font-semibold text-teal-300">
@@ -1096,7 +1096,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             {state.sourceImage ? (
               <div className="flex flex-col gap-4">
                 {/* Large Crop Preview */}
-                <div className="relative h-48 sm:h-56 bg-[#052326]lack/60 rounded-lg border border-white/10 overflow-hidden flex items-center justify-center">
+                <div className="relative h-48 sm:h-56 bg-black/60 rounded-lg border border-white/10 overflow-hidden flex items-center justify-center">
                   <div 
                     className="absolute inset-0 transition-transform"
                     style={{
@@ -1108,13 +1108,13 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       transform: `scale(${state.zoom}) translate(${state.panX}%, ${state.panY}%) rotate(${state.rotation}deg)`,
                     }}
                   />
-                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-[#052326]lack/60 rounded text-[9px] font-mono text-slate-300">
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-black/60 rounded text-[9px] font-mono text-slate-300">
                     Live Crop Preview
                   </span>
                 </div>
 
                 {/* Cropping Controls */}
-                <div className="space-y-3 p-3 bg-[#052326]lack/15 rounded-lg border border-white/5">
+                <div className="space-y-3 p-3 bg-black/15 rounded-lg border border-white/5">
                   <div>
                     <div className="flex justify-between text-[11px] mb-1 text-slate-400 font-medium">
                       <span>Crop Zoom</span>
@@ -1123,7 +1123,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <input 
                       type="range" 
                       min="0.5" max="4" step="0.1"
-                      className="w-full h-1 bg-[#052326]lack/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                      className="w-full h-1 bg-black/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                       value={state.zoom}
                       onChange={(e) => setState(s => ({ ...s, zoom: parseFloat(e.target.value) }))}
                     />
@@ -1138,7 +1138,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       <input 
                         type="range" 
                         min="-100" max="100" step="1"
-                        className="w-full h-1 bg-[#052326]lack/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                        className="w-full h-1 bg-black/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                         value={state.panX}
                         onChange={(e) => setState(s => ({ ...s, panX: parseInt(e.target.value) }))}
                       />
@@ -1151,7 +1151,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       <input 
                         type="range" 
                         min="-100" max="100" step="1"
-                        className="w-full h-1 bg-[#052326]lack/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                        className="w-full h-1 bg-black/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                         value={state.panY}
                         onChange={(e) => setState(s => ({ ...s, panY: parseInt(e.target.value) }))}
                       />
@@ -1172,18 +1172,18 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </div>
 
                 {/* Scaling & Aspect Alignment Sections */}
-                <div className="space-y-3.5 p-3 bg-[#052326]lack/15 rounded-lg border border-white/5 flex flex-col">
+                <div className="space-y-3.5 p-3 bg-black/15 rounded-lg border border-white/5 flex flex-col">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[10px] text-teal-300 font-bold uppercase tracking-wider block">
                         Scaling Fit Modes
                       </span>
-                      <span className="text-[9px] text-slate-400 font-medium bg-[#052326]lack/30 px-1 py-0.5 rounded">
+                      <span className="text-[9px] text-slate-400 font-medium bg-black/30 px-1 py-0.5 rounded">
                         Bead Mapping
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#052326]lack/40 rounded-lg border border-white/5">
+                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-black/40 rounded-lg border border-white/5">
                       {(['cover', 'contain', 'stretch'] as const).map((fit) => (
                         <button
                           key={fit}
@@ -1231,7 +1231,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </div>
 
                 {/* Color Filters Section */}
-                <div className="space-y-3 p-3 bg-[#052326]lack/15 rounded-lg border border-white/5">
+                <div className="space-y-3 p-3 bg-black/15 rounded-lg border border-white/5">
                   <span className="text-[10px] text-teal-300 font-bold uppercase tracking-wider block">
                     Advanced Color Prepping
                   </span>
@@ -1244,7 +1244,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <input 
                       type="range" 
                       min="50" max="180" step="5"
-                      className="w-full h-1 bg-[#052326]lack/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                      className="w-full h-1 bg-black/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                       value={state.brightness}
                       onChange={(e) => setState(s => ({ ...s, brightness: parseInt(e.target.value) }))}
                     />
@@ -1258,7 +1258,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <input 
                       type="range" 
                       min="50" max="200" step="5"
-                      className="w-full h-1 bg-[#052326]lack/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                      className="w-full h-1 bg-black/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                       value={state.contrast}
                       onChange={(e) => setState(s => ({ ...s, contrast: parseInt(e.target.value) }))}
                     />
@@ -1272,7 +1272,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <input 
                       type="range" 
                       min="0" max="250" step="10"
-                      className="w-full h-1 bg-[#052326]lack/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
+                      className="w-full h-1 bg-black/30 rounded-lg appearance-none cursor-pointer accent-teal-500 touch-none"
                       value={state.saturation}
                       onChange={(e) => setState(s => ({ ...s, saturation: parseInt(e.target.value) }))}
                     />
@@ -1281,7 +1281,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   <div className="pt-1.5 flex items-center gap-2">
                     <span className="text-[11px] text-slate-400">Algorithm Engine:</span>
                     <select 
-                      className="flex-1 bg-[#052326]lack/20 border border-white/15 p-1 px-1.5 rounded text-white text-[11px] outline-none cursor-pointer"
+                      className="flex-1 bg-black/20 border border-white/15 p-1 px-1.5 rounded text-white text-[11px] outline-none cursor-pointer"
                       value={state.logicEngine}
                       onChange={(e) => setState(s => ({ ...s, logicEngine: e.target.value as LogicEngine }))}
                     >
@@ -1293,7 +1293,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </div>
               </div>
             ) : (
-              <div className="text-center p-6 border border-dashed border-white/10 rounded-lg mt-2 bg-[#052326]lack/15 text-slate-400 text-xs">
+              <div className="text-center p-6 border border-dashed border-white/10 rounded-lg mt-2 bg-black/15 text-slate-400 text-xs">
                 Upload a custom reference image to open the Crop and Advanced Prepping Slider Engine!
               </div>
             )}
@@ -1328,7 +1328,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             </p>
 
             {/* Quick Specs Guidelines */}
-            <div className="space-y-2.5 p-3 bg-[#052326]lack/15 rounded-lg border border-white/5">
+            <div className="space-y-2.5 p-3 bg-black/15 rounded-lg border border-white/5">
               <h4 className="text-[11px] font-bold text-teal-200 uppercase tracking-wider flex items-center gap-1">
                 <CircleDot size={10} className="text-teal-400" />
                 Material Guidelines
