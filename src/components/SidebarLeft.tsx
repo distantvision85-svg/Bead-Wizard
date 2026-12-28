@@ -16,7 +16,9 @@ import {
   Scale,
   Flame,
   Check,
-  Lock
+  Lock,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 
 interface LighterPreset {
@@ -45,6 +47,13 @@ interface SidebarLeftProps {
 
 export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushToUndo }) => {
   const [activeTab, setActiveTab] = useState<'plan' | 'handbook'>('plan');
+  const [openSections, setOpenSections] = useState<{ workflow: boolean; blueprint: boolean; image: boolean }>({
+    workflow: true,
+    blueprint: true,
+    image: false,
+  });
+  const toggleSection = (key: 'workflow' | 'blueprint' | 'image') =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const activeHandbook = BEADING_HANDBOOK[state.style] || BEADING_HANDBOOK['Peyote Stitch (Flat)'];
 
@@ -64,7 +73,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   const minSpacingBound = state.minSpacingBound !== undefined ? state.minSpacingBound : 0.2;
   const maxSpacingBound = state.maxSpacingBound !== undefined ? state.maxSpacingBound : 3.0;
 
-  const beadSize = state.spacing || 1.6;
+  const beadSize = Math.max(0.4, (state.spacing || 1.6) + (state.calibrationOffset || 0));
 
   // Conversion rates
   const INCH_TO_MM = 25.4;
@@ -319,10 +328,17 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       {activeTab === 'plan' ? (
         <div className="flex flex-col gap-4 flex-1 overflow-y-auto pr-1 select-none">
           {/* Design Workflow Selector */}
-          <div className="glass-panel p-4 shrink-0 flex flex-col gap-2.5">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-teal-300 block">
-              Design Workflow Mode
-            </span>
+          <div className="glass-panel p-3.5 shrink-0 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => toggleSection('workflow')}
+              className="w-full flex items-center justify-between text-[11px] uppercase font-bold tracking-wider text-teal-300 cursor-pointer"
+              aria-expanded={openSections.workflow}
+            >
+              <span>Design Workflow Mode</span>
+              {openSections.workflow ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
+            {openSections.workflow && (<>
             <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-lg border border-white/5">
               <button
                 type="button"
@@ -381,20 +397,29 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </button>
               )}
             </div>
+            </>)}
           </div>
 
           {/* Section 1: Dimensions & Style */}
-          <div className="glass-panel p-4 shrink-0 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+          <div className="glass-panel p-3.5 shrink-0 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => toggleSection('blueprint')}
+              className="w-full flex items-center justify-between cursor-pointer"
+              aria-expanded={openSections.blueprint}
+            >
               <h3 className="text-xs uppercase tracking-wider text-teal-300 font-bold flex items-center gap-1.5">
                 <Layers size={13} className="text-teal-400" />
                 Project Blueprint
               </h3>
-              
-              <span className="text-[10px] font-mono text-teal-400 font-semibold bg-teal-500/10 px-1.5 py-0.5 rounded border border-teal-500/20">
-                {unitSystem.toUpperCase()}
-              </span>
-            </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-mono text-teal-400 font-semibold bg-teal-500/10 px-1.5 py-0.5 rounded border border-teal-500/20">
+                  {unitSystem.toUpperCase()}
+                </span>
+                {openSections.blueprint ? <ChevronDown size={14} className="text-teal-300" /> : <ChevronRight size={14} className="text-teal-300" />}
+              </div>
+            </button>
+            {openSections.blueprint && (<>
 
             {/* Flat / Imperial Toggle Button Row */}
             <div className="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-lg border border-white/5">
@@ -1040,19 +1065,28 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </div>
               </div>
             </div>
+            </>)}
           </div>
 
           {/* Section 2: Image Input & Crop customization engine */}
-          <div className="glass-panel p-4 flex-1">
-            <div className="flex items-center justify-between mb-3.5">
-              <h3 className="text-xs uppercase tracking-wider text-teal-300 font-bold flex items-center gap-1.5">
-                <Sliders size={13} className="text-teal-400" />
-                Image Cropping & Adjusting
-              </h3>
-              {state.sourceImage && (
+          <div className="glass-panel p-3.5 shrink-0">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => toggleSection('image')}
+                className="flex-1 flex items-center justify-between text-left cursor-pointer"
+                aria-expanded={openSections.image}
+              >
+                <h3 className="text-xs uppercase tracking-wider text-teal-300 font-bold flex items-center gap-1.5">
+                  <Sliders size={13} className="text-teal-400" />
+                  Image Import & Color Engine
+                </h3>
+                {openSections.image ? <ChevronDown size={14} className="text-teal-300" /> : <ChevronRight size={14} className="text-teal-300" />}
+              </button>
+              {openSections.image && state.sourceImage && (
                 <button 
                   onClick={handleResetEditor}
-                  className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded border border-white/10 hover:bg-white/10 transition-colors cursor-pointer"
+                  className="ml-2 text-[10px] text-slate-400 hover:text-white flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded border border-white/10 hover:bg-white/10 transition-colors cursor-pointer"
                   title="Reset modifications"
                 >
                   <RefreshCw size={10} />
@@ -1060,6 +1094,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 </button>
               )}
             </div>
+            {openSections.image && (<div className="mt-3">
 
             {/* Custom File Upload block */}
             <div className="mb-4">
@@ -1323,6 +1358,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 Upload a custom reference image to open the Crop and Advanced Prepping Slider Engine!
               </div>
             )}
+            </div>)}
           </div>
         </div>
       ) : (

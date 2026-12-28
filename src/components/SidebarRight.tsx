@@ -159,7 +159,8 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
         </div>
       </div>
 
-      <div className="glass-panel p-4 h-[160px] flex flex-col justify-center items-center text-center">
+      {state.showArtisanTooltips !== false && (
+      <div className="glass-panel p-4 min-h-[140px] flex flex-col justify-center items-center text-center">
         <div className="text-xs text-slate-400 mb-2 uppercase tracking-wide font-semibold flex items-center gap-1">
           <Lightbulb size={12} className="text-yellow-400" />
           <span>Artisan Suggestion</span>
@@ -171,6 +172,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
           Needle Choice: <span className="text-teal-300">{activeHandbook.bestNeedle.split(' ')[0]}</span>
         </div>
       </div>
+      )}
     </aside>
   );
 };

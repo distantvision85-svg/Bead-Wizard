@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { AppState } from '../types';
 import { detectPlatform } from '../utils/platform';
 import { useHaptics } from '../utils/haptics';
@@ -29,10 +29,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Sparkles,
+  X
 } from 'lucide-react';
 import { Simulation3D } from './Simulation3D';
-import { getStitchLattice } from '../utils/wrappingEngine';
+import { getStitchLattice, indexToSymbol } from '../utils/wrappingEngine';
+import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
 import { stampTextOntoGrid, shiftGridWrap } from '../utils/pixelFont';
 
 interface CanvasAreaProps {
@@ -63,7 +66,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   pushToUndo
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const stageScrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
   
   const [settingsOpen, setSettingsOpen] = useState(false);
   
@@ -77,14 +82,94 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   const [textStampOpen, setTextStampOpen] = useState(false);
   const [textStampValue, setTextStampValue] = useState('');
   const [showBeadBorders, setShowBeadBorders] = useState(true); // Bead border visibility
+  const [showRulers, setShowRulers] = useState(true);
+  const [isPanning, setIsPanning] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [catalog, setCatalog] = useState<CatalogBead[]>([]);
   const [activeRowTracker, setActiveRowTracker] = useState<number | null>(null); // Current row highlighter
   const [platform] = useState(detectPlatform());
   const haptics = useHaptics(state.enableHaptics);
 
-  // Stop drag-painting when the mouse releases anywhere on screen & handle hotkeys
+  useEffect(() => {
+    loadBeadCatalog().then(setCatalog);
+  }, []);
+
+  // Memoize bead counts & colorblind symbols to avoid O(N) filtering on every cell hover
+  const { colorCounts, colorSymbols } = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of state.gridData) {
+      if (c && c !== 'rgba(255,255,255,0.05)') {
+        counts.set(c, (counts.get(c) || 0) + 1);
+      }
+    }
+    const symbols = new Map<string, string>();
+    let idx = 0;
+    counts.forEach((_, hex) => {
+      symbols.set(hex, indexToSymbol(idx++));
+    });
+    return { colorCounts: counts, colorSymbols: symbols };
+  }, [state.gridData]);
+
+  // Memoize nearest catalog SKU for each palette color
+  const paletteSkuMap = useMemo(() => {
+    const map = new Map<string, { code: string; name: string; hex: string }>();
+    if (catalog.length === 0) return map;
+    for (const hex of state.palette) {
+      const m = matchHexToCatalogBead(hex, catalog, { excludeDiscontinued: true });
+      if (m) {
+        map.set(hex, { code: m.bead.code, name: m.bead.name, hex: m.bead.hex });
+      }
+    }
+    return map;
+  }, [state.palette, catalog]);
+
+  const handleSnapPaletteToSkus = () => {
+    if (catalog.length === 0) return;
+    pushToUndo(state.gridData);
+    const remap = new Map<string, string>();
+    const nextPalette: string[] = [];
+    for (const hex of state.palette) {
+      const m = matchHexToCatalogBead(hex, catalog, { excludeDiscontinued: true });
+      const snapped = m ? m.bead.hex : hex;
+      remap.set(hex, snapped);
+      if (!nextPalette.includes(snapped)) nextPalette.push(snapped);
+    }
+    setState(s => ({
+      ...s,
+      sourceImage: null,
+      palette: nextPalette,
+      activeColor: remap.get(s.activeColor) || s.activeColor,
+      gridData: s.gridData.map(c => remap.get(c) || c),
+    }));
+  };
+
+  const handleRemovePaletteColor = (colorToRemove: string) => {
+    if (state.palette.length <= 2) return;
+    setState(s => {
+      const nextPalette = s.palette.filter(c => c !== colorToRemove);
+      return {
+        ...s,
+        palette: nextPalette,
+        activeColor: s.activeColor === colorToRemove ? nextPalette[0] : s.activeColor,
+      };
+    });
+  };
+
+  const getContrastText = (hex: string) => {
+    if (!hex.startsWith('#') || hex.length < 7) return '#ffffff';
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    return luma > 150 ? '#0f172a' : '#ffffff';
+  };
+
+  // Stop drag-painting & panning when mouse releases anywhere on screen & handle hotkeys
   useEffect(() => {
     const handleMouseUpGlobal = () => {
       setIsPainting(false);
+      setIsPanning(false);
+      panStartRef.current = null;
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -92,20 +177,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
-      // Hotkeys
+      // Global Ctrl/Cmd+Z & Ctrl+Y are handled in App.tsx (avoid double-firing)
       if (e.ctrlKey || e.metaKey) {
-        if (e.key.toLowerCase() === 'z') {
-          if (e.shiftKey) {
-            handleRedo();
-          } else {
-            handleUndo();
-          }
-          e.preventDefault();
-        } else if (e.key.toLowerCase() === 'y') {
-          handleRedo();
-          e.preventDefault();
-        }
-        return; // skip other hotkeys if ctrl is pressed
+        return;
       }
 
       // Single-letter toggles
@@ -286,15 +360,20 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     setTextStampValue('');
   };
 
-  // Clear design workspace
+  // Clear design workspace (2-click inline confirmation; undo is preserved)
   const handleClearWorkspace = () => {
-    if (window.confirm('Reset current beading grid to default canvas? (Will lose unsaved changes; undo is available)')) {
-      pushToUndo(state.gridData);
-      setState(s => ({
-        ...s,
-        gridData: Array(s.cols * s.rows).fill('rgba(255,255,255,0.05)')
-      }));
+    if (!confirmClear) {
+      setConfirmClear(true);
+      setTimeout(() => setConfirmClear(false), 3500);
+      return;
     }
+    pushToUndo(state.gridData);
+    setState(s => ({
+      ...s,
+      sourceImage: null,
+      gridData: Array(s.cols * s.rows).fill('rgba(255,255,255,0.05)')
+    }));
+    setConfirmClear(false);
   };
 
   const viewMode = state.viewMode || '2d';
@@ -557,7 +636,34 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
         <Simulation3D state={state} setState={setState} />
       ) : (
         <div 
-          className={`flex-1 ${STAGE_THEMES[gridTheme].bg} rounded-2xl relative overflow-auto shadow-inner border border-white/5 select-none transition-all duration-350 bg-radial`}
+          ref={stageScrollRef}
+          onWheel={(e) => {
+            if (e.ctrlKey || e.metaKey) {
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.1 : -0.1;
+              setGridZoom(prev => Math.max(0.4, Math.min(3.0, parseFloat((prev + delta).toFixed(1)))));
+            }
+          }}
+          onMouseDown={(e) => {
+            if (brushMode === 'pan' && stageScrollRef.current) {
+              setIsPanning(true);
+              panStartRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+                scrollLeft: stageScrollRef.current.scrollLeft,
+                scrollTop: stageScrollRef.current.scrollTop,
+              };
+            }
+          }}
+          onMouseMove={(e) => {
+            if (isPanning && panStartRef.current && stageScrollRef.current) {
+              stageScrollRef.current.scrollLeft = panStartRef.current.scrollLeft - (e.clientX - panStartRef.current.x);
+              stageScrollRef.current.scrollTop = panStartRef.current.scrollTop - (e.clientY - panStartRef.current.y);
+            }
+          }}
+          className={`flex-1 ${STAGE_THEMES[gridTheme].bg} rounded-2xl relative overflow-auto shadow-inner border border-white/5 select-none transition-all duration-350 bg-radial ${
+            brushMode === 'pan' ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+          }`}
           style={{
             backgroundImage: state.gridVisible ? `radial-gradient(circle, ${STAGE_THEMES[gridTheme].dot} 1px, transparent 1px)` : 'none',
             backgroundSize: `${baseBeadSize * 1.5}px ${baseBeadSize * 1.5}px`,
@@ -582,16 +688,57 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               />
             )}
             
+            {/* Grid + Optional Row/Column Index Rulers */}
+            <div className="m-auto flex flex-col items-start">
+              {showRulers && (
+                <div
+                  className="flex items-end mb-1"
+                  style={{ paddingLeft: '30px', gap: '1px' }}
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: state.cols }, (_, c) => (
+                    <div
+                      key={c}
+                      style={{ width: `${beadWidth}px` }}
+                      className={`text-center font-mono leading-none select-none ${
+                        (c + 1) % 5 === 0 || c === 0 ? 'text-[9px] text-teal-300 font-bold' : 'text-[8px] text-slate-500/70'
+                      }`}
+                    >
+                      {(c + 1) % 5 === 0 || c === 0 ? c + 1 : '·'}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-start">
+                {showRulers && (
+                  <div
+                    className="flex flex-col justify-start mr-1 pt-3"
+                    style={{ width: '24px', gap: '1px' }}
+                    aria-hidden="true"
+                  >
+                    {Array.from({ length: state.rows }, (_, r) => (
+                      <div
+                        key={r}
+                        style={{ height: `${beadHeight}px` }}
+                        className={`flex items-center justify-end pr-1 font-mono leading-none select-none ${
+                          (r + 1) % 5 === 0 || r === 0 ? 'text-[9px] text-teal-300 font-bold' : 'text-[8px] text-slate-500/70'
+                        }`}
+                      >
+                        {(r + 1) % 5 === 0 || r === 0 ? r + 1 : '·'}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
             {/* The actual modular, scalable layout Grid container */}
             <div 
-              className="relative select-none transition-all duration-150 shadow-2xl rounded-xl p-3 border border-white/5"
+              className="relative select-none shadow-2xl rounded-xl p-3 border border-white/5"
               style={{
                 display: 'grid',
                 gridTemplateColumns: `repeat(${state.cols}, ${beadWidth}px)`,
                 gridTemplateRows: `repeat(${state.rows}, ${beadHeight}px)`,
                 gap: '1px',
                 background: gridTheme === 'ebony' ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.45)',
-                margin: 'auto',
                 touchAction: isPainting ? 'none' : 'auto' // Prevent scroll while painting on touch
               }}
               onTouchMove={(e) => {
@@ -643,7 +790,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                       handleBeadPaint(i);
                     }}
                     onMouseLeave={() => setHoveredCell(null)}
-                    className={`bead cursor-crosshair pb-[1px] hover:scale-115 active:scale-90 border transition-all duration-75 select-none hover:z-20 ${
+                    className={`bead ${brushMode === 'pan' ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-crosshair'} pb-[1px] border select-none flex items-center justify-center ${
+                      state.cols * state.rows <= 1500 ? 'hover:scale-115 active:scale-90 transition-all duration-75 hover:z-20' : ''
+                    } ${
                       !isEmpty 
                         ? 'active shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.45),0_1.5px_2px_rgba(0,0,0,0.35)]' 
                         : ''
@@ -654,9 +803,23 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                       borderRadius: borderRadiusVal,
                       borderColor: !showBeadBorders ? 'transparent' : (isEmpty ? 'rgba(255,255,255,0.02)' : color + '9d')
                     }}
-                  />
+                  >
+                    {!isEmpty && state.colorblindMode && state.colorblindMode !== 'none' && beadWidth >= 14 && (
+                      <span
+                        className="font-mono font-extrabold leading-none pointer-events-none select-none"
+                        style={{
+                          fontSize: `${Math.max(7, Math.min(11, Math.floor(beadWidth * 0.45)))}px`,
+                          color: getContrastText(color),
+                        }}
+                      >
+                        {colorSymbols.get(color) || ''}
+                      </span>
+                    )}
+                  </div>
                 );
               })}
+            </div>
+              </div>
             </div>
           </div>
         </div>
@@ -670,6 +833,20 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="text-[10px] font-extrabold tracking-widest text-[#93c5fd] uppercase">PALETTE</span>
             
+            {/* Snap Palette to Real Catalog SKUs */}
+            {catalog.length > 0 && (
+              <button
+                type="button"
+                onClick={handleSnapPaletteToSkus}
+                aria-label="Snap palette colors to nearest catalog bead SKUs"
+                title="Snap all palette colors to nearest real bead catalog SKUs"
+                className="px-1.5 py-1 bg-teal-500/15 hover:bg-teal-500/30 border border-teal-500/30 rounded-md text-[9px] font-bold text-teal-200 flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Sparkles size={10} />
+                <span className="hidden md:inline">SNAP SKUs</span>
+              </button>
+            )}
+
             {/* Custom Color Injector */}
             <label 
               className="w-5.5 h-5.5 bg-white/5 border border-white/10 hover:border-teal-500/30 hover:bg-teal-500/10 rounded-md flex items-center justify-center cursor-pointer transition-colors relative"
@@ -709,17 +886,33 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               ref={scrollRef}
               className="flex gap-1.5 overflow-x-auto hide-scrollbar px-1 py-1 w-full"
             >
-              {state.palette.map(color => (
-                <div 
-                  key={color}
-                  onClick={() => setState(s => ({ ...s, activeColor: color }))}
-                  className={`w-6 h-6 shrink-0 rounded-md border-2 cursor-pointer transition-transform ${
-                    state.activeColor === color ? 'border-teal-300 scale-115 shadow-md shadow-teal-500/20' : 'border-transparent hover:scale-105'
-                  }`}
-                  style={{ background: color }}
-                  title={color}
-                />
-              ))}
+              {state.palette.map(color => {
+                const sku = paletteSkuMap.get(color);
+                const tip = sku ? `${sku.code} • ${sku.name} (${color})` : color;
+                return (
+                  <div key={color} className="relative group shrink-0">
+                    <div 
+                      onClick={() => setState(s => ({ ...s, activeColor: color }))}
+                      className={`w-6 h-6 rounded-md border-2 cursor-pointer transition-transform ${
+                        state.activeColor === color ? 'border-teal-300 scale-115 shadow-md shadow-teal-500/20' : 'border-transparent hover:scale-105'
+                      }`}
+                      style={{ background: color }}
+                      title={tip}
+                    />
+                    {state.palette.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleRemovePaletteColor(color); }}
+                        aria-label={`Remove ${tip} from palette`}
+                        title="Remove swatch"
+                        className="hidden group-hover:flex absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-slate-900 border border-white/30 text-white items-center justify-center cursor-pointer z-20"
+                      >
+                        <X size={8} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -812,6 +1005,15 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               </button>
 
               <button 
+                onClick={() => setShowRulers(r => !r)}
+                className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all cursor-pointer border ${
+                  showRulers ? 'bg-teal-500/10 border-teal-500/30 text-teal-200' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                Rulers: {showRulers ? 'On' : 'Off'}
+              </button>
+
+              <button 
                 onClick={() => setState(s => ({ ...s, gridVisible: !s.gridVisible }))}
                 className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all cursor-pointer border ${
                   state.gridVisible ? 'bg-teal-500/10 border-teal-500/30 text-teal-200' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
@@ -822,11 +1024,15 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
               <button 
                 onClick={handleClearWorkspace}
-                className="px-2.5 py-1 rounded text-[10px] font-medium transition-all bg-red-950/20 hover:bg-red-900/40 text-red-300 border border-red-900/30 hover:border-red-500/40 cursor-pointer flex items-center gap-1"
-                title="Wipe entire layout clean"
+                className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all cursor-pointer flex items-center gap-1 border ${
+                  confirmClear
+                    ? 'bg-red-600 text-white border-red-400 font-bold'
+                    : 'bg-red-950/20 hover:bg-red-900/40 text-red-300 border-red-900/30 hover:border-red-500/40'
+                }`}
+                title="Wipe entire layout clean (undo available)"
               >
                 <Trash2 size={11} />
-                <span>Clear Grid</span>
+                <span>{confirmClear ? 'Confirm Clear?' : 'Clear Grid'}</span>
               </button>
 
               {/* Keyboard Shortcuts Hint */}
@@ -857,7 +1063,11 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 Row <strong className="font-bold text-white">{hoveredCell.r}</strong> Col <strong className="font-bold text-white">{hoveredCell.c}</strong>
                 <span className="text-slate-500 px-1.5">•</span>
                 Color: <span className="font-bold text-white">{hoveredCell.color.toUpperCase()}</span>
-                {hoveredCell.color !== 'Empty' && <span className="text-[10px] text-teal-300 ml-1 font-normal opacity-80">({state.gridData.filter(c => c === hoveredCell.color).length} beads)</span>}
+                {hoveredCell.color !== 'Empty' && (
+                  <span className="text-[10px] text-teal-300 ml-1 font-normal opacity-90">
+                    ({colorCounts.get(hoveredCell.color) || 0} beads{paletteSkuMap.get(hoveredCell.color) ? ` • ${paletteSkuMap.get(hoveredCell.color)!.code}` : ''})
+                  </span>
+                )}
               </span>
             ) : (
               <span className="text-slate-500 flex items-center gap-1.5 select-none">

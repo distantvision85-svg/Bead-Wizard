@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, BEAD_SPECS } from '../types';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
 import { exportPatternToSvg, generateCraftWordChart } from '../utils/wrappingEngine';
-import { Download, FileJson, Printer, X } from 'lucide-react';
+import { Download, FileJson, Image as ImageIcon, Printer, X } from 'lucide-react';
 
 export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }> = ({ state, onClose }) => {
   const [catalog, setCatalog] = useState<CatalogBead[]>([]);
@@ -10,6 +10,14 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
   useEffect(() => {
     loadBeadCatalog().then(setCatalog);
   }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const wordChart = useMemo(
     () => generateCraftWordChart(state.gridData, state.cols, state.rows, state.style, state.material),
@@ -41,6 +49,33 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadPng = () => {
+    const svg = exportPatternToSvg(state.gridData, state.cols, state.rows, state.style, state.material);
+    const scale = state.exportDpi === '150' ? 2 : 3;
+    const img = new Image();
+    const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(400, img.width * scale);
+      canvas.height = Math.max(300, img.height * scale);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const pngUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = `bead-wizard-${state.cols}x${state.rows}-${state.exportDpi || '300'}dpi.png`;
+        a.click();
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
+
   const handleExportJson = () => {
     const payload = {
       schema: 'bead-wizard-project-v1',
@@ -65,7 +100,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] bg-white overflow-auto text-black p-6 sm:p-8 font-sans">
+    <div role="dialog" aria-modal="true" aria-label="Pattern Export and Print Sheet" className="fixed inset-0 z-[1000] bg-white overflow-auto text-black p-6 sm:p-8 font-sans">
       <div className="max-w-[860px] mx-auto print:w-full print:max-w-none">
         {/* Print & Export Toolbar */}
         <div className="flex flex-wrap justify-between items-center gap-3 mb-8 border-b pb-4 print:hidden">
@@ -73,9 +108,15 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
           <div className="flex flex-wrap gap-2">
             <button
               onClick={handleDownloadSvg}
-              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5"
+              className={`px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${state.exportFormat === "svg" ? "ring-2 ring-offset-2 ring-emerald-500" : ""}`}
             >
               <Download size={14} /> Vector SVG
+            </button>
+            <button
+              onClick={handleDownloadPng}
+              className={`px-3 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${state.exportFormat === "png" ? "ring-2 ring-offset-2 ring-teal-500" : ""}`}
+            >
+              <ImageIcon size={14} /> PNG ({state.exportDpi || '300'} DPI)
             </button>
             <button
               onClick={handleExportJson}
@@ -85,7 +126,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
             </button>
             <button
               onClick={() => window.print()}
-              className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5"
+              className={`px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${(state.exportFormat || "pdf") === "pdf" ? "ring-2 ring-offset-2 ring-blue-500" : ""}`}
             >
               <Printer size={14} /> Print / Save PDF
             </button>
@@ -112,6 +153,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
         </div>
 
         {/* Bill of Materials with CIEDE2000 SKU Match & +10% Spare */}
+        {state.exportIncludeSummary !== false && (
         <div className="mb-8 page-break-inside-avoid">
           <h2 className="text-sm font-bold border-b border-gray-300 pb-1 mb-3 uppercase tracking-wider">
             Bill of Materials (Matched Catalog SKUs + 10% Spare)
@@ -149,6 +191,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
             </tbody>
           </table>
         </div>
+        )}
 
         {/* 3D Closure / Finishing Schedule */}
         {state.closureInstructions && state.closureInstructions.length > 0 && (

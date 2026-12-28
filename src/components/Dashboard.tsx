@@ -1,208 +1,288 @@
 import React, { useState } from 'react';
 import { AppState } from '../types';
-import { 
-  FolderPlus, 
-  Grid, 
-  Cpu, 
-  FolderOpen, 
-  BookOpen, 
-  Settings, 
+import { SavedProjectRecord } from '../utils/offlineDb';
+import {
+  FolderPlus,
+  Grid,
+  Cpu,
+  FolderOpen,
+  BookOpen,
+  Settings,
   Sparkles,
-  Award,
-  CircleDot,
   Compass,
-  LayoutGrid
+  Headphones,
+  Save,
+  Trash2,
+  Copy,
+  Clock,
 } from 'lucide-react';
 
 interface DashboardProps {
   state: AppState;
-  onNavigate: (view: 'editor' | 'create' | 'develop' | 'library' | 'handbook') => void;
+  savedProjects?: SavedProjectRecord[];
+  onNavigate: (view: 'editor' | 'create' | 'develop' | 'library' | 'handbook' | 'make') => void;
   onOpenSettings: () => void;
+  onSaveProjectSnapshot?: (name: string) => void;
+  onLoadSavedProject?: (record: SavedProjectRecord) => void;
+  onDuplicateSavedProject?: (record: SavedProjectRecord) => void;
+  onDeleteSavedProject?: (id: string) => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ state, onNavigate, onOpenSettings }) => {
+export const Dashboard: React.FC<DashboardProps> = ({
+  state,
+  savedProjects = [],
+  onNavigate,
+  onOpenSettings,
+  onSaveProjectSnapshot,
+  onLoadSavedProject,
+  onDuplicateSavedProject,
+  onDeleteSavedProject,
+}) => {
+  const [newProjectName, setNewProjectName] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const handleQuickSave = () => {
+    if (!onSaveProjectSnapshot) return;
+    const fallbackName = `${state.targetFormLabel || state.style.split(' ')[0]} (${state.cols}×${state.rows})`;
+    onSaveProjectSnapshot(newProjectName.trim() || fallbackName);
+    setNewProjectName('');
+  };
+
   return (
-    <div className="space-y-6 text-white select-none max-w-5xl mx-auto py-4">
-      
+    <div className="space-y-5 text-white select-none max-w-6xl mx-auto py-3 pb-20 lg:pb-6">
       {/* Visual Header Block */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0b1c1e]/65 border border-white/10 p-6 rounded-2xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0b1c1e]/70 border border-white/10 p-5 sm:p-6 rounded-2xl">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-widest bg-teal-500/20 text-teal-300 border border-teal-500/20 uppercase">
-              Main Dashboard Hub
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-widest bg-teal-500/20 text-teal-300 border border-teal-500/20 uppercase">
+              Offline Studio v1.2
             </span>
-            <span className="text-[10px] font-mono text-slate-500">• Ready to draft</span>
+            <span className="text-[11px] font-mono text-slate-400">• 4,597 Bead SKUs Cached</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-teal-300 bg-clip-text text-transparent">
-            Bead Wizard AI Studio
+            Bead Wizard Studio
           </h1>
-          <p className="text-xs text-slate-300 leading-relaxed max-w-xl">
-            Welcome to the ultimate digital environment for traditional bead weaving. Design geometric layouts, calibrate warp spacing, and preview in real-time.
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+            Design calibrated flat & wrapped beadwork patterns, match real Miyuki/TOHO/Preciosa/Matubo SKUs, preview in 3D, and weave hands-free in Bench Make Mode.
           </p>
         </div>
 
-        {/* Dashboard Quick Status readout */}
-        <div className="bg-black/35 p-4 rounded-xl border border-white/5 space-y-1.5 shrink-0 min-w-[210px] text-xs font-mono">
+        {/* Active Project Status */}
+        <div className="bg-black/35 p-4 rounded-xl border border-white/10 space-y-1.5 shrink-0 min-w-[220px] text-xs font-mono">
           <div className="text-[10px] text-teal-400 font-extrabold uppercase tracking-widest flex items-center gap-1.5 mb-1">
             <Sparkles size={11} className="animate-pulse" />
-            <span>Active Project Status</span>
+            <span>Active Workspace</span>
           </div>
-          <div className="flex justify-between text-[11px] text-slate-400">
+          <div className="flex justify-between text-[11px] text-slate-400 gap-3">
             <span>Style:</span>
-            <strong className="text-white font-semibold">{state.style.split(' ')[0]}</strong>
+            <strong className="text-white font-semibold truncate max-w-[140px]">{state.style}</strong>
           </div>
-          <div className="flex justify-between text-[11px] text-slate-400">
-            <span>Standard:</span>
-            <strong className="text-white font-semibold">{state.material.split(' ')[2] || 'Seed'}</strong>
+          <div className="flex justify-between text-[11px] text-slate-400 gap-3">
+            <span>Bead:</span>
+            <strong className="text-white font-semibold truncate max-w-[140px]">{state.material}</strong>
           </div>
-          <div className="flex justify-between text-[11px] text-slate-400">
-            <span>Grid Count:</span>
-            <strong className="text-teal-300 font-bold">{state.cols}x{state.rows} beads</strong>
+          <div className="flex justify-between text-[11px] text-slate-400 gap-3">
+            <span>Grid:</span>
+            <strong className="text-teal-300 font-bold">{state.cols} × {state.rows} ({(state.cols * state.rows).toLocaleString()})</strong>
           </div>
         </div>
       </div>
 
-      {/* Main Grid Navigation Menu (2x3 tile/button arrangement) */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        
-        {/* Card 1: Project Creator */}
-        <div 
-          onClick={() => onNavigate('create')}
-          className="group relative bg-[#0d1e21]/70 hover:bg-[#0f2a2e]/90 border border-white/10 hover:border-teal-500/40 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-300 flex flex-col justify-between aspect-square shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.1)]"
-        >
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-all">
-              <FolderPlus size={18} />
+      {/* Saved Projects Multi-Project Shelf */}
+      {onSaveProjectSnapshot && (
+        <div className="bg-[#0b1c1e]/55 border border-white/10 p-4 sm:p-5 rounded-2xl space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <FolderOpen size={15} className="text-teal-400" />
+                <span>Saved Projects Library</span>
+                <span className="text-[11px] font-mono text-slate-400 font-normal">({savedProjects.length} stored offline)</span>
+              </h2>
             </div>
-            <h3 className="font-bold text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
-              Create New Project
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              Blank drafts or calibrated grids. Match column aspect ratios to physical project specifications.
-            </p>
-          </div>
-          <div className="flex items-center text-[10px] font-mono font-extrabold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider">
-            <span>Configure Canvas</span>
-            <Compass size={11} className="transition-transform group-hover:translate-x-1" />
-          </div>
-        </div>
-
-        {/* Card 2: Project Editor */}
-        <div 
-          onClick={() => onNavigate('editor')}
-          className="group relative bg-[#0d1e21]/70 hover:bg-[#0f2a2e]/90 border border-white/10 hover:border-teal-500/40 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-300 flex flex-col justify-between aspect-square shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.1)]"
-        >
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-all">
-              <Grid size={18} />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newProjectName}
+                onChange={(e) => setNewProjectName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleQuickSave(); }}
+                placeholder="Name current draft..."
+                aria-label="New saved project name"
+                className="bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-400 w-44 sm:w-52"
+              />
+              <button
+                type="button"
+                onClick={handleQuickSave}
+                className="px-3 py-1.5 rounded-lg bg-teal-600/30 hover:bg-teal-600/50 border border-teal-500/40 text-teal-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              >
+                <Save size={13} />
+                <span>Save Snapshot</span>
+              </button>
             </div>
-            <h3 className="font-bold text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
-              Project Design Editor
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              Interactive 2D multi-brush stitch painting or photorealistic 3D warp simulations with rotation controls.
-            </p>
           </div>
-          <div className="flex items-center text-[10px] font-mono font-extrabold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider">
-            <span>Launch Active Studio</span>
-            <Compass size={11} className="transition-transform group-hover:translate-x-1" />
-          </div>
-        </div>
 
-        {/* Card 3: Pattern Development */}
-        <div 
-          onClick={() => onNavigate('develop')}
-          className="group relative bg-[#0d1e21]/70 hover:bg-[#0f2a2e]/90 border border-white/10 hover:border-teal-500/40 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-300 flex flex-col justify-between aspect-square shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.1)]"
-        >
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-all">
-              <Cpu size={18} />
+          {savedProjects.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {savedProjects.map((proj) => (
+                <div
+                  key={proj.id}
+                  className="bg-black/30 border border-white/10 hover:border-teal-500/35 rounded-xl p-3 flex flex-col justify-between gap-2 transition-colors"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-xs font-bold text-white truncate">{proj.name}</h3>
+                      <span className="text-[10px] font-mono text-teal-300 shrink-0">{proj.cols}×{proj.rows}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate">{proj.style} • {proj.material}</p>
+                    <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
+                      <Clock size={10} />
+                      <span>{new Date(proj.updatedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 pt-1 border-t border-white/5">
+                    <button
+                      type="button"
+                      onClick={() => onLoadSavedProject?.(proj)}
+                      className="flex-1 py-1 px-2 rounded bg-teal-500/20 hover:bg-teal-500/35 text-teal-200 text-[11px] font-bold cursor-pointer transition-colors"
+                    >
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDuplicateSavedProject?.(proj)}
+                      aria-label={`Duplicate ${proj.name}`}
+                      title="Duplicate project"
+                      className="p-1.5 rounded bg-white/5 hover:bg-white/15 text-slate-300 cursor-pointer transition-colors"
+                    >
+                      <Copy size={12} />
+                    </button>
+                    {confirmDeleteId === proj.id ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteSavedProject?.(proj.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="px-2 py-1 rounded bg-red-600/80 hover:bg-red-500 text-white text-[10px] font-bold cursor-pointer"
+                      >
+                        Confirm?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(proj.id)}
+                        aria-label={`Delete ${proj.name}`}
+                        title="Delete project"
+                        className="p-1.5 rounded bg-red-950/30 hover:bg-red-900/50 text-red-300 cursor-pointer transition-colors"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
-            <h3 className="font-bold text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
-              Pattern Development
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              Test math motif generation rules (Checkers, Zebra Stripes, concentric diamond cores) and palette synergies.
+          ) : (
+            <p className="text-xs text-slate-400">
+              No saved snapshots yet. Click <strong className="text-slate-200">Save Snapshot</strong> above to store your current design in offline storage.
             </p>
-          </div>
-          <div className="flex items-center text-[10px] font-mono font-extrabold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider">
-            <span>Harmonize motif</span>
-            <Compass size={11} className="transition-transform group-hover:translate-x-1" />
-          </div>
+          )}
         </div>
+      )}
 
-        {/* Card 4: Pattern Library */}
-        <div 
-          onClick={() => onNavigate('library')}
-          className="group relative bg-[#0d1e21]/70 hover:bg-[#0f2a2e]/90 border border-white/10 hover:border-teal-500/40 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-300 flex flex-col justify-between aspect-square shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.1)]"
-        >
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-all">
-              <FolderOpen size={18} />
-            </div>
-            <h3 className="font-bold text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
-              Pattern Library
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              An extensive catalog of curated historical and modern patterns, carefully recreated point-to-point.
-            </p>
-          </div>
-          <div className="flex items-center text-[10px] font-mono font-extrabold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider">
-            <span>Explore Library</span>
-            <Compass size={11} className="transition-transform group-hover:translate-x-1" />
-          </div>
-        </div>
+      {/* Main Navigation Grid — Compact, Auto-Height Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+        {[
+          {
+            key: 'create',
+            icon: FolderPlus,
+            title: 'Create New Project',
+            desc: 'Calibrated flat grids or wrapped 3D forms (BIC/Clipper/Zippo sleeves, rings, chokers, bezels).',
+            cta: 'Configure Canvas',
+            onClick: () => onNavigate('create'),
+          },
+          {
+            key: 'editor',
+            icon: Grid,
+            title: 'Drafting Studio & 3D',
+            desc: '2D stitch-accurate painting, 4-way symmetry, text stamper, seam shift, and 3D wrap preview.',
+            cta: 'Launch Studio',
+            onClick: () => onNavigate('editor'),
+          },
+          {
+            key: 'make',
+            icon: Headphones,
+            title: 'Hands-Free Bench Make',
+            desc: 'Step-by-step word-chart chips with offline voice read-aloud, auto-advance timer, and saved progress.',
+            cta: 'Start Weaving',
+            onClick: () => onNavigate('make'),
+          },
+          {
+            key: 'develop',
+            icon: Cpu,
+            title: 'Motif Lab',
+            desc: 'Generate geometric motifs, stripes, and diamond repeats synced to your active palette.',
+            cta: 'Harmonize Motif',
+            onClick: () => onNavigate('develop'),
+          },
+          {
+            key: 'library',
+            icon: FolderOpen,
+            title: 'Pattern Catalog',
+            desc: 'Curated heritage and modern patterns ready to load directly into the grid editor.',
+            cta: 'Explore Library',
+            onClick: () => onNavigate('library'),
+          },
+          {
+            key: 'handbook',
+            icon: BookOpen,
+            title: 'Artisan Handbook & SKUs',
+            desc: '33 stitch methods, thread & needle matrices, durability ratings, and 4,597 offline bead SKUs.',
+            cta: 'Open Handbook',
+            onClick: () => onNavigate('handbook'),
+          },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={card.onClick}
+              className="group text-left bg-[#0d1e21]/75 hover:bg-[#0f2a2e]/95 border border-white/10 hover:border-teal-500/45 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-200 flex flex-col justify-between min-h-[155px] shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.12)]"
+            >
+              <div className="space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-colors">
+                  <Icon size={17} />
+                </div>
+                <h3 className="font-bold text-sm sm:text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
+                  {card.title}
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed font-normal">
+                  {card.desc}
+                </p>
+              </div>
+              <div className="flex items-center text-[11px] font-mono font-bold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider pt-3">
+                <span>{card.cta}</span>
+                <Compass size={11} className="transition-transform group-hover:translate-x-1" />
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
-        {/* Card 5: Beading Handbook */}
-        <div 
-          onClick={() => onNavigate('handbook')}
-          className="group relative bg-[#0d1e21]/70 hover:bg-[#0f2a2e]/90 border border-white/10 hover:border-teal-500/40 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-300 flex flex-col justify-between aspect-square shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.1)]"
-        >
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-all">
-              <BookOpen size={18} />
-            </div>
-            <h3 className="font-bold text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
-              Stitching Techniques Handbook
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              Step-by-step masterclass thread path lists, starting anchors, and recommended thread/needle ratings.
-            </p>
-          </div>
-          <div className="flex items-center text-[10px] font-mono font-extrabold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider">
-            <span>Open Handbook</span>
-            <Compass size={11} className="transition-transform group-hover:translate-x-1" />
-          </div>
-        </div>
-
-        {/* Card 6: Settings Option */}
-        <div 
+      {/* Footer Settings Bar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-gradient-to-r from-teal-950/30 to-teal-900/15 border border-white/10 p-4 rounded-xl text-xs text-slate-300">
+        <span>
+          All patterns, 4,597 bead SKUs, and stitch guides run 100% offline in your browser.
+        </span>
+        <button
+          type="button"
           onClick={onOpenSettings}
-          className="group relative bg-[#0d1e21]/70 hover:bg-[#0f2a2e]/90 border border-white/10 hover:border-teal-500/40 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all duration-300 flex flex-col justify-between aspect-square shadow-sm hover:shadow-[0_4px_25px_rgba(20,184,166,0.1)]"
+          className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-teal-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
         >
-          <div className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/20 flex items-center justify-center group-hover:bg-teal-500/20 transition-all/30">
-              <Settings className="text-teal-300 animate-spin-slow" size={18} />
-            </div>
-            <h3 className="font-bold text-base text-white group-hover:text-teal-300 transition-colors tracking-tight">
-              Configure Settings & Calibration
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              Tune calibration offset values, physical metric vs imperial bounds, auto-save, and PDF quality parameters.
-            </p>
-          </div>
-          <div className="flex items-center text-[10px] font-mono font-extrabold text-teal-400 group-hover:text-teal-300 gap-1 uppercase tracking-wider">
-            <span>Calibrate workspace</span>
-            <Compass size={11} className="transition-transform group-hover:translate-x-1" />
-          </div>
-        </div>
-
+          <Settings size={13} />
+          <span>Preferences & Calibration</span>
+        </button>
       </div>
-
-      <div className="bg-gradient-to-r from-teal-950/20 to-teal-900/10 border border-white/5 p-4 rounded-xl text-center text-xs text-slate-400 leading-relaxed">
-        Bead Wizard Draft calibration utilizes active cylinder dimensions mapping. Verify seed bead manufacturers (Miyuki/Toho) before committing warp tension locks.
-      </div>
-
     </div>
   );
 };

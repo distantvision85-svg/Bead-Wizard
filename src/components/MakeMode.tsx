@@ -160,6 +160,15 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
     }
   };
 
+  // Ensure offline speech synthesis stops cleanly when leaving Bench Make Mode
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
   // Auto-advance timer for hands-free bench beading
   useEffect(() => {
     if (!isPlaying || autoAdvanceSec <= 0) {

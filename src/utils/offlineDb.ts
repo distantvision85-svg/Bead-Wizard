@@ -166,3 +166,20 @@ export async function setStashEntry(entry: StashEntry | null, skuId: string): Pr
     return false;
   }
 }
+
+export async function clearOfflineDb(): Promise<boolean> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['kv', 'projects', 'stash'], 'readwrite');
+      tx.objectStore('kv').clear();
+      tx.objectStore('projects').clear();
+      tx.objectStore('stash').clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

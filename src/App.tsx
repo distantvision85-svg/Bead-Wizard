@@ -8,7 +8,7 @@ import { Menu, SlidersHorizontal, X, Settings, Check, LayoutGrid, PlusCircle, Pe
 import { processImageToGrid } from './imageProcessor';
 import { OFFLINE_SAMPLE_IMAGE } from './utils/sampleImage';
 import { loadBeadCatalog } from './data/beadCatalog';
-import { idbGet, idbSet } from './utils/offlineDb';
+import { idbGet, idbSet, listProjectsFromDb, saveProjectToDb, deleteProjectFromDb, clearOfflineDb, SavedProjectRecord } from './utils/offlineDb';
 
 // New screen modules
 import { SplashScreen } from './components/SplashScreen';
@@ -21,7 +21,9 @@ import { PatternPrintView } from './components/PatternPrintView';
 import { MakeMode } from './components/MakeMode';
 
 export default function App() {
-  const [currScreen, setCurrScreen] = useState<'splash' | 'dashboard' | 'editor' | 'create' | 'develop' | 'library' | 'handbook' | 'make'>('splash');
+  const [currScreen, setCurrScreen] = useState<'splash' | 'dashboard' | 'editor' | 'create' | 'develop' | 'library' | 'handbook' | 'make'>('dashboard');
+  const [savedProjects, setSavedProjects] = useState<SavedProjectRecord[]>([]);
+  const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
@@ -116,6 +118,7 @@ export default function App() {
   // Pre-warm offline 4,597 SKU bead catalog & listen for PWA offline-ready status
   useEffect(() => {
     void loadBeadCatalog();
+    void listProjectsFromDb().then(setSavedProjects);
     void idbGet<AppState>('active-draft').then((saved) => {
       if (saved && Array.isArray(saved.gridData) && saved.gridData.length > 0 && !localStorage.getItem('bead-wizard-project-draft')) {
         setState((prev) => ({ ...prev, ...saved }));
@@ -161,11 +164,74 @@ export default function App() {
     return () => clearInterval(interval);
   }, [state.autoSaveInterval]);
 
+  // Apply UI Density & High Contrast Mode globally to document.body
   useEffect(() => {
-    if (state.themePreference === '#052326') {
-      setState(s => ({ ...s, themePreference: '#023c40' }));
+    document.body.dataset.density = state.uiDensity || 'comfortable';
+    document.body.dataset.highContrast = state.highContrastMode ? 'true' : 'false';
+  }, [state.uiDensity, state.highContrastMode]);
+
+  // Close Preferences modal on Escape
+  useEffect(() => {
+    if (!settingsPageOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSettingsPageOpen(false);
+        setConfirmFactoryReset(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [settingsPageOpen]);
+
+  const handleSaveProjectSnapshot = async (name: string) => {
+    const record: SavedProjectRecord = {
+      id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      updatedAt: Date.now(),
+      style: stateRef.current.style,
+      material: stateRef.current.material,
+      cols: stateRef.current.cols,
+      rows: stateRef.current.rows,
+      targetForm: stateRef.current.targetFormLabel,
+      state: stateRef.current,
+    };
+    const ok = await saveProjectToDb(record);
+    if (ok) {
+      const updated = await listProjectsFromDb();
+      setSavedProjects(updated);
+      showToast(`Saved "${name}" to offline library`, 'success');
+    } else {
+      showToast('Could not save project snapshot', 'error');
     }
-  }, [state.themePreference]);
+  };
+
+  const handleLoadSavedProject = (record: SavedProjectRecord) => {
+    if (record.state && typeof record.state === 'object') {
+      setState((prev) => ({ ...prev, ...(record.state as Partial<AppState>) }));
+      setCurrScreen('editor');
+      showToast(`Opened "${record.name}"`, 'success');
+    }
+  };
+
+  const handleDuplicateSavedProject = async (record: SavedProjectRecord) => {
+    const copy: SavedProjectRecord = {
+      ...record,
+      id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: `${record.name} (Copy)`,
+      updatedAt: Date.now(),
+    };
+    if (await saveProjectToDb(copy)) {
+      setSavedProjects(await listProjectsFromDb());
+      showToast(`Duplicated "${record.name}"`, 'info');
+    }
+  };
+
+  const handleDeleteSavedProject = async (id: string) => {
+    if (await deleteProjectFromDb(id)) {
+      setSavedProjects(await listProjectsFromDb());
+      showToast('Deleted project snapshot', 'info');
+    }
+  };
 
   const [undoStack, setUndoStack] = useState<string[][]>([]);
   const [redoStack, setRedoStack] = useState<string[][]>([]);
@@ -396,19 +462,21 @@ export default function App() {
             <>
               <button 
                 onClick={saveProject}
-                className="hidden sm:flex px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-500/30 cursor-pointer items-center gap-1.5"
-                title="Save Project to Local Storage"
+                aria-label="Save Project Draft"
+                className="flex px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-500/30 cursor-pointer items-center gap-1.5"
+                title="Save Project Draft Offline"
               >
                 <Save size={14} />
-                <span>Save</span>
+                <span className="hidden sm:inline">Save</span>
               </button>
               <button 
                 onClick={() => setPrintModeActive(true)}
-                className="hidden sm:flex px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-500/30 cursor-pointer items-center gap-1.5"
-                title="Print Concept Map & Instructions"
+                aria-label="Export or Print Pattern"
+                className="flex px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-500/30 cursor-pointer items-center gap-1.5"
+                title="Export SVG/PNG/PDF & Word Chart"
               >
                 <Printer size={14} />
-                <span>Print</span>
+                <span className="hidden sm:inline">Export</span>
               </button>
               <button 
                 onClick={() => setCurrScreen('make')}
@@ -532,8 +600,13 @@ export default function App() {
             {currScreen === 'dashboard' && (
               <Dashboard 
                 state={state} 
+                savedProjects={savedProjects}
                 onNavigate={(v) => setCurrScreen(v)} 
                 onOpenSettings={() => setSettingsPageOpen(true)} 
+                onSaveProjectSnapshot={handleSaveProjectSnapshot}
+                onLoadSavedProject={handleLoadSavedProject}
+                onDuplicateSavedProject={handleDuplicateSavedProject}
+                onDeleteSavedProject={handleDeleteSavedProject}
               />
             )}
             {currScreen === 'create' && (
@@ -641,9 +714,47 @@ export default function App() {
         </AnimatePresence>
       </main>
 
+      {/* Mobile & Tablet Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden mt-2 shrink-0 glass-panel border border-white/10 px-1.5 py-1 flex items-center justify-around gap-1 z-[105]"
+      >
+        {[
+          { id: 'dashboard', label: 'Home', icon: LayoutGrid },
+          { id: 'editor', label: 'Editor', icon: PenTool },
+          { id: 'create', label: 'New', icon: PlusCircle },
+          { id: 'library', label: 'Catalog', icon: Library },
+          { id: 'make', label: 'Make', icon: Headphones },
+          { id: 'handbook', label: 'Guide', icon: BookOpen },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = currScreen === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setCurrScreen(item.id as any)}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+              className={`flex-1 flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                active ? 'bg-teal-600/30 text-teal-200 border border-teal-500/30' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Icon size={15} />
+              <span className="mt-0.5 leading-none">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Preferences Settings Modal */}
       {settingsPageOpen && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Global Artisan Preferences"
+          className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
           <div className="bg-[#031d20] border border-white/10 rounded-2xl w-full max-w-[550px] overflow-hidden shadow-2xl shrink-0">
             {/* Modal Header */}
             <div className="px-6 py-4 bg-teal-950/25 border-b border-white/10 flex items-center justify-between">
@@ -819,7 +930,7 @@ export default function App() {
                   {[
                     { hex: '#023c40', label: 'Turquoise Slate' },
                     { hex: '#0f172a', label: 'Cosmic Slate' },
-                    { hex: '#052326', label: 'Indigo Violet' },
+                    { hex: '#1e1b4b', label: 'Indigo Violet' },
                     { hex: '#0b0b0f', label: 'Abyssal Black' }
                   ].map((t) => (
                     <button
@@ -960,57 +1071,24 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Option 8: Interaction Feedback */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Interaction Feedback</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="flex items-center justify-between p-2.5 bg-black/40 rounded-xl border border-white/5">
-                    <label className="text-[11px] font-bold text-slate-200">Haptics</label>
-                    <button
-                      onClick={() => setState(s => ({ ...s, enableHaptics: !s.enableHaptics }))}
-                      className={`w-9 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
-                        state.enableHaptics
-                          ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                          : 'bg-slate-700/40 border-slate-600 flex justify-start'
-                      }`}
-                    >
-                      <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 bg-black/40 rounded-xl border border-white/5">
-                    <label className="text-[11px] font-bold text-slate-200">Audio Cues</label>
-                    <button
-                      onClick={() => setState(s => ({ ...s, enableAudio: !s.enableAudio }))}
-                      className={`w-9 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
-                        state.enableAudio
-                          ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                          : 'bg-slate-700/40 border-slate-600 flex justify-start'
-                      }`}
-                    >
-                      <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
-                    </button>
-                  </div>
+              {/* Option 8: Tactile Haptics */}
+              <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/5">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-200 block">Tactile Haptic Feedback</label>
+                  <p className="text-[10px] text-slate-400">Subtle vibration feedback when painting beads on mobile devices.</p>
                 </div>
-              </div>
-
-              {/* Option 9: Workspace Snapping Rules */}
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">Grid Snapping Rules</label>
-                <div className="grid grid-cols-4 gap-1 p-1 bg-black/40 rounded-xl border border-white/5">
-                  {(['off', 'low', 'medium', 'high'] as const).map(tolerance => (
-                    <button
-                      key={tolerance}
-                      onClick={() => setState(s => ({ ...s, snapTolerance: tolerance }))}
-                      className={`py-1.5 rounded-lg text-[9px] font-bold transition-all capitalize cursor-pointer ${
-                        (state.snapTolerance || 'medium') === tolerance
-                          ? 'bg-teal-600/25 text-teal-200 border border-teal-500/35 font-extrabold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {tolerance}
-                    </button>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  aria-label="Toggle Haptic Feedback"
+                  onClick={() => setState(s => ({ ...s, enableHaptics: !s.enableHaptics }))}
+                  className={`w-10 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
+                    state.enableHaptics
+                      ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
+                      : 'bg-slate-700/40 border-slate-600 flex justify-start'
+                  }`}
+                >
+                  <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
+                </button>
               </div>
 
               {/* Data Management */}
@@ -1065,17 +1143,36 @@ export default function App() {
                  </div>
 
                  <div className="pt-3 border-t border-red-900/40">
-                   <button
-                      onClick={() => {
-                        if (window.confirm('Are you sure you want to completely erase all locally saved projects and restore settings to default? This cannot be undone.')) {
-                          localStorage.clear();
-                          window.location.reload();
-                        }
-                      }}
-                      className="w-full py-2 bg-red-950/40 hover:bg-red-900/60 border border-red-900/50 rounded-lg text-xs font-bold text-red-300 uppercase tracking-widest cursor-pointer transition-all"
-                   >
-                     Factory Reset Data
-                   </button>
+                   {confirmFactoryReset ? (
+                     <div className="flex items-center gap-2">
+                       <button
+                         type="button"
+                         onClick={async () => {
+                           await clearOfflineDb();
+                           localStorage.clear();
+                           window.location.reload();
+                         }}
+                         className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer"
+                       >
+                         Confirm Erase All Local & IndexedDB Data
+                       </button>
+                       <button
+                         type="button"
+                         onClick={() => setConfirmFactoryReset(false)}
+                         className="px-3 py-2 bg-white/10 hover:bg-white/20 text-slate-200 rounded-lg text-xs font-bold cursor-pointer"
+                       >
+                         Cancel
+                       </button>
+                     </div>
+                   ) : (
+                     <button
+                       type="button"
+                       onClick={() => setConfirmFactoryReset(true)}
+                       className="w-full py-2 bg-red-950/40 hover:bg-red-900/60 border border-red-900/50 rounded-lg text-xs font-bold text-red-300 uppercase tracking-widest cursor-pointer transition-all"
+                     >
+                       Factory Reset Data
+                     </button>
+                   )}
                  </div>
               </div>
             </div>
