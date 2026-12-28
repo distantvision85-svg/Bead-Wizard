@@ -427,7 +427,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   try {
                     const [projects, stash] = await Promise.all([listProjectsFromDb(), getAllStash()]);
                     const payload = {
-                      schemaVersion: '1.3.1',
+                      schemaVersion: '1.3.2',
                       exportedAt: new Date().toISOString(),
                       state,
                       projects,
