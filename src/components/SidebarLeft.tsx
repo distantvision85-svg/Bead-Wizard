@@ -220,7 +220,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   };
 
   // Determine if active style is tubular
-  const isStyleTubular = state.style.includes('Crochet') || state.style.includes('Tube');
+  const isStyleTubular = state.style.includes('Crochet') || state.style.includes('Tube') || state.style.includes('Tubular') || state.style.includes('Cellini') || state.style.includes('Bezel');
 
   // Rotate helper
   const handleRotate = () => {
@@ -429,7 +429,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   <Flame size={12} className="text-orange-400" />
                   Lighter Sleeve Presets
                 </span>
-                <span className="text-[9px] text-slate-450 italic">Fitted Forms</span>
+                <span className="text-[9px] text-slate-400 italic">Fitted Forms</span>
               </div>
               <select
                 className="w-full bg-[#042023]/90 border border-teal-500/20 p-2 rounded-md text-white text-xs outline-none focus:border-teal-400 cursor-pointer"
@@ -507,14 +507,11 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   setState(s => ({ ...s, style: sType }));
                 }}
               >
-                <option>Peyote Stitch (Flat)</option>
-                <option>Brick Stitch</option>
-                <option>Square Stitch</option>
-                <option>Herringbone</option>
-                <option>Crochet Tube (6-around)</option>
-                <option>Tubular Crochet (Cobra Stitch)</option>
-                <option>Loom Weaving</option>
-                <option>Bead Crochet</option>
+                {(Object.keys(BEADING_HANDBOOK) as BeadingStyle[]).map((styleName) => (
+                  <option key={styleName} value={styleName} className="bg-[#052326] text-white">
+                    {styleName}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -914,7 +911,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
 
             <div className="mt-2 text-xs flex flex-col gap-3 pt-2 border-t border-white/5">
               <div>
-                <div className="flex justify-between text-[11px] mb-1.5 text-slate-350 font-semibold items-center">
+                <div className="flex justify-between text-[11px] mb-1.5 text-slate-300 font-semibold items-center">
                   <span className="flex items-center gap-1">
                     <Scale size={13} className="text-teal-400" />
                     Spacing Spectrum
@@ -1033,7 +1030,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       {[0, 1, 2].map((i) => (
                         <div 
                           key={i} 
-                          className="w-4 h-4 rounded-full bg-gradient-to-br from-teal-400 via-teal-500 to-teal-705 border border-teal-300 shadow-[0_0_8px_rgba(20, 184, 166, 0.45)] shrink-0 flex items-center justify-center text-[8px] font-mono text-white select-none"
+                          className="w-4 h-4 rounded-full bg-gradient-to-br from-teal-400 via-teal-500 to-teal-700 border border-teal-300 shadow-[0_0_8px_rgba(20, 184, 166, 0.45)] shrink-0 flex items-center justify-center text-[8px] font-mono text-white select-none"
                         >
                           ●
                         </div>
@@ -1200,7 +1197,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       ))}
                     </div>
 
-                    <p className="text-[10px] text-slate-450 leading-relaxed mt-1.5">
+                    <p className="text-[10px] text-slate-400 leading-relaxed mt-1.5">
                       {(state.fitMode || 'cover') === 'cover' && "• Cover (Proportional): Default. Keeps original aspect ratio, slicing excess bounds outside layout grid."}
                       {state.fitMode === 'contain' && "• Contain (Auto Letterbox): Keeps aspect ratio intact. Fits entire reference inside grid with transparent margins."}
                       {state.fitMode === 'stretch' && "• Stretch Fit: Distorts and forces reference image boundaries to match exact columns × rows."}
@@ -1253,7 +1250,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
 
                   <div>
                     <div className="flex justify-between text-[10px] mb-0.5 text-slate-400">
-                      <span>Contrast Contrast</span>
+                      <span>Contrast</span>
                       <span className="text-white font-mono">{state.contrast}%</span>
                     </div>
                     <input 
@@ -1286,10 +1283,38 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       value={state.logicEngine}
                       onChange={(e) => setState(s => ({ ...s, logicEngine: e.target.value as LogicEngine }))}
                     >
-                      <option>K-Means Clustering (Precise)</option>
-                      <option>Edge Awareness</option>
-                      <option>Perceptual Mapping</option>
+                      <option value="CIEDE2000 Perceptual (Catalog)">CIEDE2000 Perceptual (Catalog)</option>
+                      <option value="K-Means Clustering (Precise)">K-Means Clustering (Precise)</option>
+                      <option value="Edge Awareness">Edge Awareness</option>
+                      <option value="Perceptual Mapping">Perceptual Mapping</option>
                     </select>
+                  </div>
+
+                  <div className="pt-2 border-t border-white/5 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setState(s => ({ ...s, ditherMode: s.ditherMode === 'floyd-steinberg' ? 'none' : 'floyd-steinberg' }))}
+                      className={`py-1.5 px-2 rounded text-[10px] font-bold border transition-all cursor-pointer ${
+                        state.ditherMode === 'floyd-steinberg'
+                          ? 'bg-teal-600/35 text-teal-200 border-teal-500/40'
+                          : 'bg-black/30 text-slate-400 border-white/10 hover:text-white'
+                      }`}
+                      title="Floyd-Steinberg error diffusion dithering for smooth photo gradients"
+                    >
+                      Dither: {state.ditherMode === 'floyd-steinberg' ? 'F-S On' : 'Off'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setState(s => ({ ...s, despeckle: !s.despeckle }))}
+                      className={`py-1.5 px-2 rounded text-[10px] font-bold border transition-all cursor-pointer ${
+                        state.despeckle
+                          ? 'bg-teal-600/35 text-teal-200 border-teal-500/40'
+                          : 'bg-black/30 text-slate-400 border-white/10 hover:text-white'
+                      }`}
+                      title="Remove isolated single-bead noise pixels after quantization"
+                    >
+                      Despeckle: {state.despeckle ? 'On' : 'Off'}
+                    </button>
                   </div>
                 </div>
               </div>

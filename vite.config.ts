@@ -24,7 +24,7 @@ export default defineConfig(() => {
               urlPattern: ({ url }) => url.pathname.endsWith('bead-catalog.json'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'bead-wizard-catalog-v1.0.0',
+                cacheName: 'bead-wizard-catalog-v1.1.0',
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
@@ -37,7 +37,7 @@ export default defineConfig(() => {
           name: 'Bead Wizard — Offline Pattern Studio',
           short_name: 'Bead Wizard',
           description:
-            'Offline-first bead pattern development engine, 1,390+ SKU bead catalog, flat-to-3D wrapping system, and craft encyclopedia.',
+            'Offline-first bead pattern development engine, 4,597 SKU bead catalog, flat-to-3D wrapping system, and craft encyclopedia.',
           theme_color: '#100e2b',
           background_color: '#100e2b',
           display: 'standalone',

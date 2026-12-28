@@ -24,9 +24,16 @@ import {
   ArrowRightLeft,
   Wand2,
   Pipette,
-  Move
+  Move,
+  Type,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { Simulation3D } from './Simulation3D';
+import { getStitchLattice } from '../utils/wrappingEngine';
+import { stampTextOntoGrid, shiftGridWrap } from '../utils/pixelFont';
 
 interface CanvasAreaProps {
   state: AppState;
@@ -66,7 +73,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   const [isPainting, setIsPainting] = useState(false); // click-and-hold drag-paint tracking
   const [gridTheme, setGridTheme] = useState<'slate' | 'amber' | 'emerald' | 'cobalt' | 'ebony'>('slate'); // Backdrop sandbox styling
   const [hoveredCell, setHoveredCell] = useState<{ r: number; c: number; color: string } | null>(null);
-  const [symmetryMode, setSymmetryMode] = useState(false); // Horizontal mirroring toggle
+  const [symmetryMode, setSymmetryMode] = useState<'off' | 'horizontal' | 'vertical' | 'quad'>('off');
+  const [textStampOpen, setTextStampOpen] = useState(false);
+  const [textStampValue, setTextStampValue] = useState('');
   const [showBeadBorders, setShowBeadBorders] = useState(true); // Bead border visibility
   const [activeRowTracker, setActiveRowTracker] = useState<number | null>(null); // Current row highlighter
   const [platform] = useState(detectPlatform());
@@ -79,6 +88,10 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+        return;
+      }
       // Hotkeys
       if (e.ctrlKey || e.metaKey) {
         if (e.key.toLowerCase() === 'z') {
@@ -103,7 +116,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       if (k === 'w') setBrushMode('replace');
       if (k === 'i') setBrushMode('pipette');
       if (k === 'h' || k === 'v') setBrushMode('pan');
-      if (k === 'm') setSymmetryMode(s => !s);
+      if (k === 'm') setSymmetryMode(s => s === 'off' ? 'horizontal' : s === 'horizontal' ? 'vertical' : s === 'vertical' ? 'quad' : 'off');
     };
 
     window.addEventListener('mouseup', handleMouseUpGlobal);
@@ -137,24 +150,29 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     setState(s => {
       const newGrid = [...s.gridData];
       
-      // Calculate indices
+      // Calculate indices & apply 4-way symmetry (Off / H / V / Quad)
       const cols = s.cols;
+      const rows = s.rows;
       const r = Math.floor(index / cols);
       const c = index % cols;
-      let mirroredC = cols - 1 - c;
-      let mirroredIndex = r * cols + mirroredC;
+      const targets = new Set<number>([index]);
+      if (symmetryMode === 'horizontal' || symmetryMode === 'quad') {
+        targets.add(r * cols + (cols - 1 - c));
+      }
+      if (symmetryMode === 'vertical' || symmetryMode === 'quad') {
+        targets.add((rows - 1 - r) * cols + c);
+      }
+      if (symmetryMode === 'quad') {
+        targets.add((rows - 1 - r) * cols + (cols - 1 - c));
+      }
 
       let changed = false;
-      if (newGrid[index] !== nextColor) {
-        newGrid[index] = nextColor;
-        changed = true;
-      }
-      
-      // Apply symmetry if toggled
-      if (symmetryMode && newGrid[mirroredIndex] !== nextColor) {
-        newGrid[mirroredIndex] = nextColor;
-        changed = true;
-      }
+      targets.forEach((idx) => {
+        if (idx >= 0 && idx < newGrid.length && newGrid[idx] !== nextColor) {
+          newGrid[idx] = nextColor;
+          changed = true;
+        }
+      });
 
       if (!changed) return s;
       
@@ -245,6 +263,29 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     }));
   };
 
+  // Wrap-around shift for centering seams on cylinders, lighter cases, and rings
+  const handleShiftGrid = (dc: number, dr: number) => {
+    pushToUndo(state.gridData);
+    setState(s => ({
+      ...s,
+      sourceImage: null,
+      gridData: shiftGridWrap(s.gridData, s.cols, s.rows, dc, dr)
+    }));
+  };
+
+  // Stamp pixel-font lettering onto the center of the bead grid
+  const handleStampText = () => {
+    if (!textStampValue.trim()) return;
+    pushToUndo(state.gridData);
+    setState(s => ({
+      ...s,
+      sourceImage: null,
+      gridData: stampTextOntoGrid(s.gridData, s.cols, s.rows, textStampValue, s.activeColor)
+    }));
+    setTextStampOpen(false);
+    setTextStampValue('');
+  };
+
   // Clear design workspace
   const handleClearWorkspace = () => {
     if (window.confirm('Reset current beading grid to default canvas? (Will lose unsaved changes; undo is available)')) {
@@ -258,14 +299,15 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
   const viewMode = state.viewMode || '2d';
 
-  // Sizing parameters for the beads: base pixel bounds multiplied by user interactive gridZoom
-  const isPeyote = state.style === 'Peyote Stitch (Flat)';
-  const isBrick = state.style === 'Brick Stitch';
-  const isCrochet = state.style.includes('Crochet') || state.style.includes('Tube');
+  // Sizing parameters derived from physical bead × stitch lattice engine
+  const lattice = getStitchLattice(state.style, state.material);
+  const isHalfDropRow = lattice.offsetAxis === 'col-half-drop' || lattice.offsetAxis === 'helical';
+  const isHalfDropCol = lattice.offsetAxis === 'row-half-drop';
 
   const baseBeadSize = 21; // base pixel size
+  const clampedAspect = Math.max(0.55, Math.min(1.85, lattice.aspectRatio));
   const beadWidth = baseBeadSize * gridZoom;
-  const beadHeight = (baseBeadSize * (isPeyote ? 1.0 : 1.25)) * gridZoom; // Peyote and Brick have slightly squarer proportions
+  const beadHeight = (baseBeadSize / clampedAspect) * gridZoom;
 
   const isRound = state.material.includes('Round Seed') || state.material.includes('Preciosa');
   const isSpecialty = state.material.includes('Tila') || state.material.includes('Bugle');
@@ -340,16 +382,18 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           {/* Core Customize Paint Brushes */}
           <div className="flex items-center bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0">
             <button
-              onClick={() => setSymmetryMode(!symmetryMode)}
+              onClick={() => setSymmetryMode(s => s === 'off' ? 'horizontal' : s === 'horizontal' ? 'vertical' : s === 'vertical' ? 'quad' : 'off')}
               className={`p-1.5 px-2 rounded-md transition-all flex items-center gap-1.5 font-bold text-[10px] cursor-pointer ${
-                symmetryMode
+                symmetryMode !== 'off'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
-              title="Mirror / Horizontal Symmetry"
+              title="Cycle Symmetry: Off → Horizontal → Vertical → 4-Way Quad (M)"
             >
               <ArrowRightLeft size={12} />
-              <span className="hidden sm:inline">SYMMETRY</span>
+              <span className="hidden sm:inline">
+                {symmetryMode === 'off' ? 'SYMMETRY' : symmetryMode === 'horizontal' ? 'MIRROR H' : symmetryMode === 'vertical' ? 'MIRROR V' : 'QUAD 4×'}
+              </span>
             </button>
             
             <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
@@ -359,7 +403,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
                 brushMode === 'pan'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
               title="Pan / Move Grid (H or V)"
             >
@@ -371,7 +415,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
                 brushMode === 'draw'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
               title="Draw Brush"
             >
@@ -383,7 +427,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
                 brushMode === 'erase'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
               title="Erase Mode"
             >
@@ -395,7 +439,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
                 brushMode === 'bucket'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
               title="Flood Fill Container"
             >
@@ -407,7 +451,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
                 brushMode === 'replace'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
               title="Replace Global Color"
             >
@@ -419,13 +463,34 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
                 brushMode === 'pipette'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
-                  : 'text-slate-450 hover:bg-white/5 hover:text-white'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
               }`}
               title="Color Picker (Eyedropper)"
             >
               <Pipette size={12} />
               <span className="hidden sm:inline">PICK COLOR</span>
             </button>
+            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
+            <button
+              onClick={() => setTextStampOpen(v => !v)}
+              className={`p-1.5 px-2 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+                textStampOpen
+                  ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Stamp 5×5 Pixel Text / Initials onto Grid"
+            >
+              <Type size={12} />
+              <span className="hidden md:inline">TEXT</span>
+            </button>
+          </div>
+
+          {/* Wrap-Around Seam Shift (Cylinders, Lighter Cases, Chokers) */}
+          <div className="flex items-center bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0" title="Wrap-Around Pattern Shift (Seam Alignment)">
+            <button onClick={() => handleShiftGrid(-1, 0)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Left"><ArrowLeft size={12} /></button>
+            <button onClick={() => handleShiftGrid(1, 0)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Right"><ArrowRight size={12} /></button>
+            <button onClick={() => handleShiftGrid(0, -1)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Up"><ArrowUp size={12} /></button>
+            <button onClick={() => handleShiftGrid(0, 1)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Down"><ArrowDown size={12} /></button>
           </div>
         </div>
 
@@ -459,6 +524,34 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           </button>
         </div>
       </div>
+
+      {textStampOpen && viewMode !== '3d' && (
+        <div className="mb-2 flex items-center gap-2 bg-[#041e21]/95 border border-teal-500/30 rounded-xl px-3 py-2 shrink-0">
+          <Type size={14} className="text-teal-300 shrink-0" />
+          <input
+            type="text"
+            value={textStampValue}
+            onChange={(e) => setTextStampValue(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleStampText(); }}
+            placeholder="Type lettering (A-Z, 0-9, ♥) to stamp in active color..."
+            className="flex-1 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1 text-xs text-white outline-none focus:border-teal-400"
+            maxLength={24}
+            autoFocus
+          />
+          <button
+            onClick={handleStampText}
+            className="px-3 py-1 rounded-lg bg-teal-600/40 hover:bg-teal-600/60 border border-teal-500/40 text-teal-100 text-xs font-bold cursor-pointer"
+          >
+            Stamp
+          </button>
+          <button
+            onClick={() => setTextStampOpen(false)}
+            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      )}
 
       {viewMode === '3d' ? (
         <Simulation3D state={state} setState={setState} />
@@ -524,9 +617,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 const colIndex = i % state.cols;
                 
                 let transformStr = '';
-                if ((isPeyote || isCrochet) && rowIndex % 2 === 1) {
+                if (isHalfDropRow && rowIndex % 2 === 1) {
                   transformStr = `translateX(${(beadWidth * 0.5)}px)`;
-                } else if (isBrick && colIndex % 2 === 1) {
+                } else if (isHalfDropCol && colIndex % 2 === 1) {
                   transformStr = `translateY(${(beadHeight * 0.5)}px)`;
                 }
                 
@@ -651,10 +744,10 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
         {/* Row 2: Live Space coordinates and Dynamic Palette modifiers (visible when open) */}
         <div className="flex-1 border-t border-white/10 bg-[#070617]/50 p-4 space-y-3.5 overflow-hidden">
-          <div className="flex items-center justify-between gap-4 flex-wrap text-xs text-slate-350">
+          <div className="flex items-center justify-between gap-4 flex-wrap text-xs text-slate-300">
             {/* Sandbox Theme Customizer */}
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase font-extrabold text-slate-450 tracking-wider flex items-center gap-1">
+              <span className="text-[10px] uppercase font-extrabold text-slate-400 tracking-wider flex items-center gap-1">
                 <Palette size={11} className="text-teal-400" />
                 <span>Stage Ambient Background:</span>
               </span>
@@ -751,10 +844,10 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-mono text-slate-450">
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
             <div>
               <span>Stitch Style: <strong className="text-teal-300 font-semibold">{state.style}</strong></span>
-              <span className="text-slate-650 px-2">|</span>
+              <span className="text-slate-600 px-2">|</span>
               <span>Weft Spacing: <strong className="text-teal-300 font-semibold">{state.spacing} mm</strong></span>
             </div>
             
@@ -767,7 +860,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 {hoveredCell.color !== 'Empty' && <span className="text-[10px] text-teal-300 ml-1 font-normal opacity-80">({state.gridData.filter(c => c === hoveredCell.color).length} beads)</span>}
               </span>
             ) : (
-              <span className="text-slate-550 flex items-center gap-1.5 select-none">
+              <span className="text-slate-500 flex items-center gap-1.5 select-none">
                 <Compass size={11} className="text-teal-500" />
                 Hover cell for coordinate overlay
               </span>

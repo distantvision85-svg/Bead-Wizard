@@ -656,7 +656,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
       {/* Search and Filters Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-white/[0.02] border border-white/5 p-4 rounded-xl">
         <div className="relative">
-          <Search className="absolute left-3 top-2.5 text-slate-450 h-4 w-4" />
+          <Search className="absolute left-3 top-2.5 text-slate-400 h-4 w-4" />
           <input
             type="text"
             placeholder="Search patterns..."
@@ -671,7 +671,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-350 focus:outline-none cursor-pointer"
+            className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-300 focus:outline-none cursor-pointer"
           >
             {categories.map(cat => (
               <option key={cat} value={cat} className="bg-[#031d20]">{cat} Category</option>
@@ -684,7 +684,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
           <select
             value={filterDifficulty}
             onChange={(e) => setFilterDifficulty(e.target.value)}
-            className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-350 focus:outline-none cursor-pointer"
+            className="w-full bg-black/40 hover:bg-white/5 border border-white/10 rounded-lg py-2 px-3 text-xs text-slate-300 focus:outline-none cursor-pointer"
           >
             {difficulties.map(diff => (
               <option key={diff} value={diff} className="bg-[#031d20]">{diff} Level</option>
@@ -744,11 +744,11 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
 
                   {/* Descriptions */}
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-350 pr-2 leading-relaxed">
+                    <p className="text-xs text-slate-300 pr-2 leading-relaxed">
                       {pat.description}
                     </p>
                     {pat.historicalContext && (
-                      <p className="text-[11px] text-slate-450 italic border-l border-white/5 pl-2 leading-relaxed">
+                      <p className="text-[11px] text-slate-400 italic border-l border-white/5 pl-2 leading-relaxed">
                         {pat.historicalContext}
                       </p>
                     )}
@@ -756,7 +756,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
 
                   {/* Mini Palette Swatch */}
                   <div className="space-y-1.5">
-                    <div className="text-[10px] text-slate-450 font-extrabold uppercase tracking-wide">Featured Thread Colors:</div>
+                    <div className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wide">Featured Thread Colors:</div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {pat.featuredColors.map((color, cIdx) => (
                         <div 

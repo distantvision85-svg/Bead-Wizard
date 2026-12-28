@@ -78,7 +78,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
             />
           </div>
           
-          <div className="flex items-center justify-between text-[11px] font-mono text-slate-450 px-1 ">
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 px-1 ">
             <span className="flex items-center gap-1.5 shrink-0">
               <Loader2 className="animate-spin text-teal-400" size={11} />
               {statusText}

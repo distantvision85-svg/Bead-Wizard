@@ -190,7 +190,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
               <h3 className="font-bold text-sm">Seeding Motif Generators</h3>
             </div>
 
-            <p className="text-xs text-slate-350 leading-relaxed">
+            <p className="text-xs text-slate-300 leading-relaxed">
               Inject alternating seed layouts instantly onto your current {state.cols}x{state.rows} grid. This wipes your current grid using your top palette colors in repeating mathematical arrangements.
             </p>
 

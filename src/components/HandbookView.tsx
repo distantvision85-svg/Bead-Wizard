@@ -85,7 +85,7 @@ export const HandbookView: React.FC<HandbookViewProps> = ({
           <div>
             <h2 className="text-lg font-bold tracking-tight">Offline Beading Encyclopedia & Catalog</h2>
             <p className="text-xs text-slate-400">
-              {allEntries.length} stitch methods, thread × needle compatibility, durability guide & 1,390+ offline bead SKUs.
+              {allEntries.length} stitch methods, thread × needle compatibility, durability guide & 4,597 offline bead SKUs.
             </p>
           </div>
         </div>
@@ -93,7 +93,7 @@ export const HandbookView: React.FC<HandbookViewProps> = ({
           {(
             [
               { id: 'stitches', label: `Stitches (${allEntries.length})`, icon: BookOpen },
-              { id: 'catalog', label: 'Bead Catalog (1,390+)', icon: Database },
+              { id: 'catalog', label: 'Bead Catalog (4,597)', icon: Database },
               { id: 'materials', label: 'Threads & Needles', icon: Layers },
               { id: 'durability', label: 'Finishes & Durability', icon: ShieldCheck },
             ] as const

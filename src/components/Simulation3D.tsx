@@ -48,6 +48,13 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
   const [cameraDistance, setCameraDistance] = useState<number>(450);
   const [scaleFactor, setScaleFactor] = useState<number>(1.2);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+
+  // Sync geometry mode when ProjectCreator or wrapping pipeline sets simulationGeometry
+  useEffect(() => {
+    if (state.simulationGeometry) {
+      setGeometry(state.simulationGeometry);
+    }
+  }, [state.simulationGeometry]);
   
   // Mouse / Touch interaction drag tracking
   const isDragging = useRef<boolean>(false);
@@ -159,10 +166,11 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           let ny = 0;
           let nz = 1;
 
-          // Align offsets for stitching offsets
-          const isPeyote = state.style === 'Peyote Stitch (Flat)';
-          const isCrochet = state.style.includes('Crochet') || state.style.includes('Tube');
-          const isBrick = state.style === 'Brick Stitch';
+          // Align offsets for stitching offsets across all stitch variants
+          const styleLower = state.style.toLowerCase();
+          const isPeyote = styleLower.includes('peyote') || styleLower.includes('cellini') || styleLower.includes('bezel');
+          const isCrochet = styleLower.includes('crochet') || styleLower.includes('cobra') || styleLower.includes('tubular') || styleLower.includes('tube');
+          const isBrick = styleLower.includes('brick');
 
           let offsetShift = 0;
           if ((isPeyote || isCrochet) && r % 2 === 1) {
@@ -565,7 +573,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 pointer-events-auto">
           <Rotate3d size={13} className="text-teal-400 animate-pulse" />
           <span className="text-[10px] font-mono font-bold tracking-wider text-slate-300">
-            {geometry === 'Cylinder' ? 'CYLINDRICAL TUBE' : geometry === 'Flat Roll' ? 'FLAT SCROLL' : 'ART BOARD'} 3D
+            {geometry.toUpperCase()} 3D
           </span>
         </div>
 
@@ -576,7 +584,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
             className={`px-3 py-1.5 rounded-lg text-xs font-bold tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
               isSettingsOpen
                 ? 'bg-teal-600 text-white shadow-[0_0_15px_rgba(20, 184, 166, 0.4)] border border-teal-500'
-                : 'bg-black/60 hover:bg-black/80 text-slate-350 hover:text-white border border-white/10'
+                : 'bg-black/60 hover:bg-black/80 text-slate-300 hover:text-white border border-white/10'
             }`}
           >
             <Settings size={14} className={isSettingsOpen ? 'animate-spin' : ''} />
@@ -700,7 +708,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           <div className="flex flex-col gap-2 bg-black/35 p-2 px-2.5 rounded-lg border border-white/5">
             {/* Grid Scale slider */}
             <div className="flex flex-col gap-1">
-              <div className="flex justify-between text-[9px] uppercase font-bold tracking-wider text-slate-450">
+              <div className="flex justify-between text-[9px] uppercase font-bold tracking-wider text-slate-400">
                 <span>Grid Zoom Scale</span>
                 <span className="text-teal-300 font-mono">{scaleFactor.toFixed(1)}x</span>
               </div>
@@ -723,8 +731,8 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 onClick={() => setIsOrbiting(!isOrbiting)}
                 className={`flex-1 py-1 px-1.5 rounded text-[10px] font-bold uppercase flex items-center justify-center gap-1 transition-all cursor-pointer ${
                   isOrbiting 
-                    ? 'bg-green-500/15 text-green-450 border border-green-500/20' 
-                    : 'bg-white/5 text-slate-350 border border-white/5 hover:bg-white/10'
+                    ? 'bg-green-500/15 text-green-400 border border-green-500/20' 
+                    : 'bg-white/5 text-slate-300 border border-white/5 hover:bg-white/10'
                 }`}
                 title="Toggle continuous horizontal spin rotation"
               >

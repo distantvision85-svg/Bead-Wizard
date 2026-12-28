@@ -36,7 +36,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state, onNavigate, onOpenS
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-teal-300 bg-clip-text text-transparent">
             Bead Wizard AI Studio
           </h1>
-          <p className="text-xs text-slate-350 leading-relaxed max-w-xl">
+          <p className="text-xs text-slate-300 leading-relaxed max-w-xl">
             Welcome to the ultimate digital environment for traditional bead weaving. Design geometric layouts, calibrate warp spacing, and preview in real-time.
           </p>
         </div>
@@ -57,7 +57,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state, onNavigate, onOpenS
           </div>
           <div className="flex justify-between text-[11px] text-slate-400">
             <span>Grid Count:</span>
-            <strong className="text-teal-350 font-bold">{state.cols}x{state.rows} beads</strong>
+            <strong className="text-teal-300 font-bold">{state.cols}x{state.rows} beads</strong>
           </div>
         </div>
       </div>
@@ -199,7 +199,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state, onNavigate, onOpenS
 
       </div>
 
-      <div className="bg-gradient-to-r from-teal-950/20 to-teal-900/10 border border-white/5 p-4 rounded-xl text-center text-xs text-slate-450 leading-relaxed">
+      <div className="bg-gradient-to-r from-teal-950/20 to-teal-900/10 border border-white/5 p-4 rounded-xl text-center text-xs text-slate-400 leading-relaxed">
         Bead Wizard Draft calibration utilizes active cylinder dimensions mapping. Verify seed bead manufacturers (Miyuki/Toho) before committing warp tension locks.
       </div>
 

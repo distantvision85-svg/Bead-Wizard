@@ -4,7 +4,7 @@ import { SidebarLeft } from './components/SidebarLeft';
 import { SidebarRight } from './components/SidebarRight';
 import { CanvasArea } from './components/CanvasArea';
 import { AppState } from './types';
-import { Menu, SlidersHorizontal, X, Settings, Check, LayoutGrid, PlusCircle, PenTool, Library, BookOpen, Sliders, Cpu, Save, Printer, Bell, Info } from 'lucide-react';
+import { Menu, SlidersHorizontal, X, Settings, Check, LayoutGrid, PlusCircle, PenTool, Library, BookOpen, Sliders, Cpu, Save, Printer, Bell, Info, Headphones } from 'lucide-react';
 import { processImageToGrid } from './imageProcessor';
 import { OFFLINE_SAMPLE_IMAGE } from './utils/sampleImage';
 import { loadBeadCatalog } from './data/beadCatalog';
@@ -18,9 +18,10 @@ import { PatternDevelopment } from './components/PatternDevelopment';
 import { PatternLibrary, CatalogPattern } from './components/PatternLibrary';
 import { HandbookView } from './components/HandbookView';
 import { PatternPrintView } from './components/PatternPrintView';
+import { MakeMode } from './components/MakeMode';
 
 export default function App() {
-  const [currScreen, setCurrScreen] = useState<'splash' | 'dashboard' | 'editor' | 'create' | 'develop' | 'library' | 'handbook'>('splash');
+  const [currScreen, setCurrScreen] = useState<'splash' | 'dashboard' | 'editor' | 'create' | 'develop' | 'library' | 'handbook' | 'make'>('splash');
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
@@ -45,7 +46,7 @@ export default function App() {
   const [state, setState] = useState<AppState>(() => {
     const defaultState: AppState = {
       style: 'Peyote Stitch (Flat)',
-      logicEngine: 'K-Means Clustering (Precise)',
+      logicEngine: 'CIEDE2000 Perceptual (Catalog)',
       spacing: 1.6,
       sourceImage: OFFLINE_SAMPLE_IMAGE,
       activeColor: '#f87171',
@@ -112,7 +113,7 @@ export default function App() {
     stateRef.current = state;
   }, [state]);
 
-  // Pre-warm offline 1,390+ SKU bead catalog & listen for PWA offline-ready status
+  // Pre-warm offline 4,597 SKU bead catalog & listen for PWA offline-ready status
   useEffect(() => {
     void loadBeadCatalog();
     void idbGet<AppState>('active-draft').then((saved) => {
@@ -120,7 +121,7 @@ export default function App() {
         setState((prev) => ({ ...prev, ...saved }));
       }
     });
-    const onOfflineReady = () => showToast('Offline mode ready — 1,390+ bead SKUs cached', 'success');
+    const onOfflineReady = () => showToast('Offline mode ready — 4,597 bead SKUs cached', 'success');
     const onUpdateReady = () => showToast('New Bead Wizard version ready — reload to update', 'info');
     window.addEventListener('bead-wizard-offline-ready', onOfflineReady);
     window.addEventListener('bead-wizard-update-ready', onUpdateReady);
@@ -150,6 +151,7 @@ export default function App() {
 
     const interval = setInterval(() => {
       try {
+        void idbSet('active-draft', stateRef.current);
         localStorage.setItem('bead-wizard-project-draft', JSON.stringify(stateRef.current));
       } catch (e) {
         console.warn('Auto-save failed:', e);
@@ -285,7 +287,11 @@ export default function App() {
     state.contrast,
     state.saturation,
     state.rotation,
-    state.fitMode
+    state.fitMode,
+    state.style,
+    state.material,
+    state.ditherMode,
+    state.despeckle
   ]);
 
   if (currScreen === 'splash') {
@@ -352,6 +358,7 @@ export default function App() {
             { id: 'create', label: 'New Project', icon: PlusCircle },
             { id: 'develop', label: 'Motif Lab', icon: Cpu },
             { id: 'library', label: 'Pattern Catalog', icon: Library },
+            { id: 'make', label: 'Bench Make', icon: Headphones },
             { id: 'handbook', label: 'Artisan Handbook', icon: BookOpen },
           ].map(tab => {
             const TabIcon = tab.icon;
@@ -403,12 +410,20 @@ export default function App() {
                 <Printer size={14} />
                 <span>Print</span>
               </button>
+              <button 
+                onClick={() => setCurrScreen('make')}
+                className="flex px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/30 cursor-pointer items-center gap-1.5"
+                title="Open Hands-Free Bench Make Mode"
+              >
+                <Headphones size={14} />
+                <span className="hidden sm:inline">Make</span>
+              </button>
             </>
           )}
           
           <button 
             onClick={() => setSettingsPageOpen(true)}
-            className="hidden sm:flex px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-white/5 hover:bg-white/10 text-slate-350 border border-white/10 hover:border-white/20 cursor-pointer items-center gap-1.5"
+            className="hidden sm:flex px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 hover:border-white/20 cursor-pointer items-center gap-1.5"
             title="Open Preferences Modal"
           >
             <Settings size={14} className="animate-spin-slow text-teal-400" />
@@ -600,6 +615,12 @@ export default function App() {
                 }}
               />
             )}
+            {currScreen === 'make' && (
+              <MakeMode
+                state={state}
+                onExit={() => setCurrScreen('editor')}
+              />
+            )}
             {currScreen === 'handbook' && (
               <HandbookView
                 activePalette={state.palette}
@@ -766,7 +787,7 @@ export default function App() {
                     />
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-450 leading-relaxed font-normal">
+                <p className="text-[10px] text-slate-400 leading-relaxed font-normal">
                   Modulates the spectrum range and quick-presets (Tight, Medium, Loose) generated inside the sidebar workspace.
                 </p>
               </div>
@@ -897,7 +918,7 @@ export default function App() {
                     className={`w-10 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
                       state.highContrastMode
                         ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                        : 'bg-slate-700/40 border-slate-650 flex justify-start'
+                        : 'bg-slate-700/40 border-slate-600 flex justify-start'
                     }`}
                   >
                     <div className="w-3.5 h-3.5 bg-white rounded-full shadow-md" />
@@ -932,7 +953,7 @@ export default function App() {
                   className={`w-11 h-6 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
                     state.showArtisanTooltips !== false 
                       ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                      : 'bg-slate-700/40 border-slate-650 flex justify-start'
+                      : 'bg-slate-700/40 border-slate-600 flex justify-start'
                   }`}
                 >
                   <div className="w-4 h-4 bg-white rounded-full shadow-md" />
@@ -950,7 +971,7 @@ export default function App() {
                       className={`w-9 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
                         state.enableHaptics
                           ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                          : 'bg-slate-700/40 border-slate-650 flex justify-start'
+                          : 'bg-slate-700/40 border-slate-600 flex justify-start'
                       }`}
                     >
                       <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
@@ -963,7 +984,7 @@ export default function App() {
                       className={`w-9 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
                         state.enableAudio
                           ? 'bg-teal-600 border-teal-400/30 flex justify-end' 
-                          : 'bg-slate-700/40 border-slate-650 flex justify-start'
+                          : 'bg-slate-700/40 border-slate-600 flex justify-start'
                       }`}
                     >
                       <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />

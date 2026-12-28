@@ -1,7 +1,7 @@
 {
   "name": "Bead Wizard",
-  "version": "1.0.0",
-  "description": "Offline-first bead pattern design studio with 1,390+ SKU Miyuki/Toho/Preciosa/Matubo catalog, complete craft handbook, perceptual CIEDE2000 image-to-bead quantization, and flat-to-3D wrapping pipeline for peyote, bead crochet, lighter cases, rings, chokers, and cabochon bezels.",
+  "version": "1.1.0",
+  "description": "Offline-first bead pattern design studio with 4,597 SKU Miyuki/Toho/Preciosa/Matubo catalog, complete craft handbook, perceptual CIEDE2000 image-to-bead quantization, and flat-to-3D wrapping pipeline for peyote, bead crochet, lighter cases, rings, chokers, and cabochon bezels.",
   "requestFramePermissions": [],
   "offlineCapable": true
 }

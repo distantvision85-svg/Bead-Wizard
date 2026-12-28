@@ -1,7 +1,7 @@
 import React from 'react';
 import { AppState, BeadMaterial, StitchType, BEAD_SPECS } from '../types';
-import { BEADING_HANDBOOK } from '../beadHandbook';
-import { Lightbulb } from 'lucide-react';
+import { BEADING_HANDBOOK, checkMaterialCompatibility } from '../beadHandbook';
+import { Lightbulb, AlertTriangle } from 'lucide-react';
 
 interface SidebarRightProps {
   state: AppState;
@@ -32,6 +32,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
   };
 
   const suggestion = getDynamicSuggestion();
+  const compatibilityWarnings = checkMaterialCompatibility(state.material, state.style);
 
   return (
     <aside className="flex flex-col gap-4 flex-1 h-full w-full">
@@ -48,6 +49,8 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
             <option>Full Wrap</option>
             <option>Half Stitch</option>
             <option>Picot Edge</option>
+            <option>Zip-Up Seam</option>
+            <option>Continuous Spiral</option>
           </select>
         </div>
 
@@ -85,9 +88,10 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
               <option value="Miyuki Round Seed 8/0">Miyuki Round Seed 8/0</option>
               <option value="Miyuki Round Seed 6/0">Miyuki Round Seed 6/0</option>
             </optgroup>
-            <optgroup label="Toho Cylinder (Aiko/Treasures)" className="bg-[#052326] text-slate-300">
+            <optgroup label="Toho Cylinder & Demi-Round" className="bg-[#052326] text-slate-300">
               <option value="Toho Aiko 11/0">Toho Aiko 11/0 (Precision)</option>
               <option value="Toho Treasures 11/0">Toho Treasures 11/0</option>
+              <option value="Toho Demi-Round 11/0">Toho Demi-Round 11/0</option>
             </optgroup>
             <optgroup label="Toho Round (Seed)" className="bg-[#052326] text-slate-300">
               <option value="Toho Round Seed 15/0">Toho Round Seed 15/0</option>
@@ -102,15 +106,32 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
               <option value="Preciosa Ornela 8/0">Preciosa Ornela 8/0</option>
               <option value="Preciosa Ornela 6/0">Preciosa Ornela 6/0</option>
             </optgroup>
-            <optgroup label="Specialty & Shaped Beads" className="bg-[#052326] text-slate-300">
+            <optgroup label="Specialty, Two-Hole & Crystal" className="bg-[#052326] text-slate-300">
               <option value="Miyuki Tila 5x5mm">Miyuki Tila 5x5mm (Square)</option>
               <option value="Miyuki Half Tila">Miyuki Half Tila (Rect.)</option>
+              <option value="Miyuki Quarter Tila">Miyuki Quarter Tila (5×1.2mm)</option>
               <option value="Miyuki Bugle 3mm">Miyuki Bugle 3mm</option>
               <option value="Miyuki Bugle 6mm">Miyuki Bugle 6mm</option>
+              <option value="Matubo SuperDuo 2.5x5mm">Matubo SuperDuo 2.5×5mm</option>
+              <option value="Matubo MiniDuo 2x4mm">Matubo MiniDuo 2×4mm</option>
+              <option value="Matubo GemDuo 8x5mm">Matubo GemDuo 8×5mm</option>
+              <option value="CzechMates Tile 6x6mm">CzechMates Tile 6×6mm</option>
+              <option value="Preciosa Bicone 4mm">Preciosa Bicone 4mm</option>
               <option value="Charlotte Cut 13/0">Charlotte Cut 13/0 (Cut)</option>
               <option value="Charlotte Cut 15/0">Charlotte Cut 15/0 (Cut)</option>
             </optgroup>
           </select>
+          {compatibilityWarnings.length > 0 && (
+            <div className="mt-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-amber-300 text-[10px] uppercase tracking-wider">
+                <AlertTriangle size={12} />
+                <span>Material × Stitch Notice</span>
+              </div>
+              {compatibilityWarnings.map((w, idx) => (
+                <p key={idx} className="leading-snug text-amber-100/90">{w}</p>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="mt-6 p-3 border border-dashed border-white/15 rounded-lg bg-black/10">
