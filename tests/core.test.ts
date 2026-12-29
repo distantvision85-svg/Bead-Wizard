@@ -13,9 +13,21 @@ import {
 import {
   srgbToLab,
   deltaE2000,
+  hexToRgbTuple,
+  materialToCatalogFilter,
+  getFinishBadge,
   matchHexToCatalogBead,
   CatalogBead,
 } from '../src/data/beadCatalog';
+import {
+  computeShapeCells,
+  extractSelectionMotif,
+  rotateMotif90,
+  flipMotifH,
+  flipMotifV,
+  stampMotifOntoGrid,
+  splitColumnsIntoPanels,
+} from '../src/utils/patternTools';
 import { stampTextOntoGrid, shiftGridWrap } from '../src/utils/pixelFont';
 import { getClosestColor } from '../src/imageProcessor';
 import { EMPTY_BEAD_COLOR, getContrastTextColor, isEmptyBead, countPaintedBeads } from '../src/utils/colorContrast';
@@ -226,4 +238,104 @@ test('countPaintedBeads excludes empty cells and counts painted beads accurately
   assert.equal(isEmptyBead('#ef4444'), false);
   const grid = [EMPTY_BEAD_COLOR, '#ef4444', '#ffffff', EMPTY_BEAD_COLOR, '#3b82f6'];
   assert.equal(countPaintedBeads(grid), 3);
+});
+
+test('hexToRgbTuple expands 3-digit hex and materialToCatalogFilter scopes SKU matching', () => {
+  assert.deepEqual(hexToRgbTuple('#fff'), [255, 255, 255]);
+  assert.deepEqual(hexToRgbTuple('#f0a'), [255, 0, 170]);
+  assert.deepEqual(materialToCatalogFilter('Miyuki Delica 11/0'), { brand: 'Miyuki', line: 'Delica', size: '11/0' });
+  assert.deepEqual(materialToCatalogFilter('Preciosa Bicone 4mm'), { brand: 'Preciosa Maxima', line: 'Bicone 5328', size: '4mm' });
+  assert.equal(getFinishBadge('metallic'), '+');
+  assert.equal(getFinishBadge('luster'), '-');
+  assert.equal(getFinishBadge('transparent'), '/');
+  assert.equal(getFinishBadge('opaque'), '');
+
+  const labRed = srgbToLab(239, 68, 68);
+  const catalog: CatalogBead[] = [
+    {
+      id: 'preciosa-bicone-red',
+      brand: 'Preciosa Maxima',
+      line: 'Bicone 5328',
+      size: '4mm',
+      code: 'BIC-RED',
+      name: 'Siam Bicone',
+      hex: '#ef4444',
+      lab: labRed,
+      finish: 'transparent',
+      odMm: 4, lenMm: 4, holeMm: 0.9, holes: 1, bpg: 14, durability: [1, 1, 1], discontinued: false,
+    },
+    {
+      id: 'miyuki-delica-red',
+      brand: 'Miyuki',
+      line: 'Delica',
+      size: '11/0',
+      code: 'DB-0723',
+      name: 'Opaque Red',
+      hex: '#e03c3c',
+      lab: srgbToLab(224, 60, 60),
+      finish: 'opaque',
+      odMm: 1.6, lenMm: 1.3, holeMm: 0.8, holes: 1, bpg: 200, durability: [1, 1, 1], discontinued: false,
+    },
+  ];
+  const matched = matchHexToCatalogBead('#ef4444', catalog, { material: 'Miyuki Delica 11/0', excludeDiscontinued: true });
+  assert.ok(matched);
+  assert.equal(matched.bead.code, 'DB-0723', 'Material filter must select Miyuki Delica over closer Preciosa Bicone');
+});
+
+test('word chart preserves interior empty gaps and crochet detector handles partial repeats', () => {
+  const rowWithGap = ['#ef4444', '#ef4444', EMPTY_BEAD_COLOR, EMPTY_BEAD_COLOR, '#ef4444'];
+  const chart = generateCraftWordChart(rowWithGap, 5, 1, 'Loom Weaving', 'Miyuki Delica 11/0');
+  assert.ok(chart.lines[0].includes('(Skip 2)'), 'Interior empty cells must emit explicit Skip token');
+
+  // 7 beads = repeat unit [A, B, C] x 2.33 cycles (non-divisor length)
+  const rope = ['#111111', '#222222', '#333333', '#111111', '#222222', '#333333', '#111111'].reverse();
+  const seq = generateBeadCrochetStringingList(rope, 7, 1, { '#111111': 'A', '#222222': 'B', '#333333': 'C' });
+  assert.equal(seq.repeatLength, 3);
+  assert.ok(seq.summaryLine.includes('cycles'));
+});
+
+test('exportPatternToSvg defaults to light ink-safe background and supports crosshairs & panel slices', () => {
+  const grid = Array(20).fill('#ef4444');
+  const lightSvg = exportPatternToSvg(grid, 10, 2, 'Loom Weaving', 'Miyuki Delica 11/0', {
+    background: 'light',
+    showCenterCrosshairs: true,
+    showSymbols: true,
+    colStart: 0,
+    colEnd: 5,
+  });
+  assert.ok(lightSvg.includes('fill="#ffffff"'));
+  assert.ok(lightSvg.includes('stroke="#ef4444"'));
+  assert.ok(lightSvg.includes('<text '));
+
+  const transparentSvg = exportPatternToSvg(grid, 10, 2, 'Loom Weaving', 'Miyuki Delica 11/0', {
+    background: 'transparent',
+  });
+  assert.ok(!transparentSvg.includes('width="100%"'));
+});
+
+test('patternTools shape rasterizer, motif rotation/flip invariants, and loom panel splitting', () => {
+  const line = computeShapeCells('line', 0, 0, 0, 4, false, 10, 10);
+  assert.equal(line.length, 5);
+  const rectOutline = computeShapeCells('rect', 1, 1, 3, 3, false, 10, 10);
+  assert.equal(rectOutline.length, 8);
+  const rectFilled = computeShapeCells('rect', 1, 1, 3, 3, true, 10, 10);
+  assert.equal(rectFilled.length, 9);
+
+  const grid = Array(16).fill(EMPTY_BEAD_COLOR);
+  grid[0] = '#ef4444';
+  grid[1] = '#3b82f6';
+  const motif = extractSelectionMotif(grid, 4, 4, { r1: 0, c1: 0, r2: 1, c2: 1 });
+  const rot4 = rotateMotif90(rotateMotif90(rotateMotif90(rotateMotif90(motif))));
+  assert.deepEqual(rot4.cells, motif.cells, '4x 90-degree rotations must be identity');
+  assert.deepEqual(flipMotifH(flipMotifH(motif)).cells, motif.cells);
+  assert.deepEqual(flipMotifV(flipMotifV(motif)).cells, motif.cells);
+
+  const stamped = stampMotifOntoGrid(Array(16).fill(EMPTY_BEAD_COLOR), 4, 4, motif, 2, 2);
+  assert.equal(stamped[2 * 4 + 2], '#ef4444');
+  assert.equal(stamped[2 * 4 + 3], '#3b82f6');
+
+  const panels = splitColumnsIntoPanels(100, 40);
+  assert.equal(panels.length, 3);
+  assert.equal(panels[0].colStart, 0);
+  assert.equal(panels[panels.length - 1].colEnd, 100);
 });

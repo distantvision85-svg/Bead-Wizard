@@ -177,8 +177,8 @@ export function calculateLighterCaseWrap(params: {
   if (!isOddSpiral && cols % 2 !== 0) cols += 1;
   if (isOddSpiral && cols % 2 === 0) cols += 1;
 
-  // Circumference uses outer diameter (spec.widthMm); vertical sleeve height uses hole-axis bead length (spec.heightMm)
-  const rowStepMm = Math.max(0.8, spec.heightMm);
+  // Circumference uses outer diameter (spec.widthMm); vertical sleeve height uses stitch-compressed lattice.cellHeightMm
+  const rowStepMm = Math.max(0.8, lattice.cellHeightMm);
   let rows = Math.max(12, Math.round(H / rowStepMm));
   if (rows % 2 !== 0 && !isOddSpiral) rows += 1;
 
@@ -382,24 +382,31 @@ export function generateBeadCrochetStringingList(
     };
   }
 
-  // Minimal-period repeat detection (find smallest period P <= total/2 that repeats cleanly)
+  // Minimal-period repeat detection: prefer exact divisors, then allow partial final repeat
   let period = total;
-  for (let p = 1; p <= Math.floor(total / 2); p++) {
-    if (total % p !== 0) continue;
-    let matches = true;
+  const checkPeriod = (p: number) => {
     for (let i = p; i < total; i++) {
-      if (seq[i] !== seq[i % p]) {
-        matches = false;
-        break;
-      }
+      if (seq[i] !== seq[i % p]) return false;
     }
-    if (matches) {
+    return true;
+  };
+  for (let p = 1; p <= Math.floor(total / 2); p++) {
+    if (total % p === 0 && checkPeriod(p)) {
       period = p;
       break;
     }
   }
+  if (period === total) {
+    for (let p = 1; p <= Math.floor(total / 2); p++) {
+      if (total % p !== 0 && checkPeriod(p)) {
+        period = p;
+        break;
+      }
+    }
+  }
 
   const repeatCount = Math.floor(total / period);
+  const remainder = total % period;
   const unitSeq = seq.slice(0, period);
 
   // Run-length encode the unit repeat
@@ -415,8 +422,10 @@ export function generateBeadCrochetStringingList(
 
   const runText = runs.map((r) => `${r.count}${r.symbol}`).join(', ');
   const summaryLine =
-    repeatCount > 1
-      ? `Repeat (${period} beads) × ${repeatCount} times: ${runText}`
+    repeatCount > 1 || (period < total && remainder > 0)
+      ? remainder === 0
+        ? `Repeat (${period} beads) × ${repeatCount} times: ${runText}`
+        : `Repeat (${period} beads) × ${(total / period).toFixed(2)} cycles (${repeatCount} full + ${remainder} beads): ${runText}`
       : `Full sequence (${total} beads): ${runText}`;
 
   return {
@@ -475,17 +484,34 @@ export function generateCraftWordChart(
 
   const s = style.toLowerCase();
   const rle = (arr: string[]) => {
-    const segs: Array<{ sym: string; count: number }> = [];
-    for (const c of arr) {
-      if (!c || c === EMPTY) continue;
+    let first = -1;
+    let last = -1;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i] !== EMPTY) {
+        if (first === -1) first = i;
+        last = i;
+      }
+    }
+    if (first === -1) return '';
+    const segs: Array<{ sym: string; count: number; isGap?: boolean }> = [];
+    for (let i = first; i <= last; i++) {
+      const c = arr[i];
+      if (!c || c === EMPTY) {
+        if (segs.length && segs[segs.length - 1].isGap) {
+          segs[segs.length - 1].count += 1;
+        } else {
+          segs.push({ sym: 'Skip', count: 1, isGap: true });
+        }
+        continue;
+      }
       const sym = colorToSymbol[c];
-      if (segs.length && segs[segs.length - 1].sym === sym) {
+      if (segs.length && !segs[segs.length - 1].isGap && segs[segs.length - 1].sym === sym) {
         segs[segs.length - 1].count += 1;
       } else {
         segs.push({ sym, count: 1 });
       }
     }
-    return segs.map((x) => `${x.count}${x.sym}`).join(', ');
+    return segs.map((x) => (x.isGap ? `(Skip ${x.count})` : `${x.count}${x.sym}`)).join(', ');
   };
 
   if (s.includes('crochet') || s.includes('cobra')) {
@@ -555,12 +581,22 @@ function sanitizeSvgColor(color: string): string {
   return SAFE_SVG_COLOR_RE.test(color.trim()) ? color.trim() : '#94a3b8';
 }
 
+export interface SvgExportOptions {
+  background?: 'light' | 'dark' | 'transparent';
+  showCenterCrosshairs?: boolean;
+  showSymbols?: boolean;
+  rowOffsets?: Record<number, number>;
+  colStart?: number;
+  colEnd?: number;
+}
+
 export function exportPatternToSvg(
   gridData: string[],
   cols: number,
   rows: number,
   style: BeadingStyle,
-  material: BeadMaterial
+  material: BeadMaterial,
+  options?: SvgExportOptions
 ): string {
   const EMPTY = 'rgba(255,255,255,0.05)';
   const lattice = getStitchLattice(style, material);
@@ -569,8 +605,13 @@ export function exportPatternToSvg(
   const bw = lattice.cellWidthMm * scale;
   const bh = lattice.cellHeightMm * scale;
   const pad = 20;
-  const width = Math.ceil(cols * bw + bw + pad * 2);
+  const colStart = Math.max(0, options?.colStart ?? 0);
+  const colEnd = Math.min(cols, options?.colEnd ?? cols);
+  const sliceCols = Math.max(1, colEnd - colStart);
+  const width = Math.ceil(sliceCols * bw + bw + pad * 2);
   const height = Math.ceil(rows * bh + bh + pad * 2);
+  const bgMode = options?.background ?? 'light';
+  const strokeColor = bgMode === 'dark' ? '#1e293b' : '#475569';
   const shapeRx =
     spec.shape === 'round'
       ? Math.min(bw, bh) * 0.42
@@ -578,13 +619,26 @@ export function exportPatternToSvg(
       ? 1.2
       : 2.2;
 
+  const colorToSym = new Map<string, string>();
+  if (options?.showSymbols) {
+    let idx = 0;
+    for (const c of gridData) {
+      if (c && c !== EMPTY && !colorToSym.has(c)) {
+        colorToSym.set(c, indexToSymbol(idx++));
+      }
+    }
+  }
+
   const rects: string[] = [];
+  const symbols: string[] = [];
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+    const customRowShift = options?.rowOffsets?.[r] ?? 0;
+    for (let c = colStart; c < colEnd; c++) {
       const rawColor = gridData[r * cols + c];
       if (!rawColor || rawColor === EMPTY) continue;
       const color = sanitizeSvgColor(rawColor);
-      let x = pad + c * bw;
+      const localC = c - colStart;
+      let x = pad + localC * bw + customRowShift * bw;
       let y = pad + r * bh;
       let w = Math.max(1, bw - 1);
       let h = Math.max(1, bh - 1);
@@ -602,7 +656,6 @@ export function exportPatternToSvg(
         const cy = y + h * 0.5;
         transform = ` transform="rotate(${angle} ${cx.toFixed(1)} ${cy.toFixed(1)})"`;
       } else if (lattice.offsetAxis === 'raw-unit') {
-        // Alternate horizontal and vertical bead orientations in Right-Angle Weave
         const isHorizontal = (r + c) % 2 === 0;
         if (isHorizontal) {
           h = Math.max(1, h * 0.72);
@@ -614,13 +667,42 @@ export function exportPatternToSvg(
       }
 
       rects.push(
-        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${shapeRx.toFixed(1)}" fill="${color}" stroke="#1e293b" stroke-width="0.6"${transform}/>`
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${shapeRx.toFixed(1)}" fill="${color}" stroke="${strokeColor}" stroke-width="0.6"${transform}/>`
       );
+
+      if (options?.showSymbols) {
+        const sym = colorToSym.get(rawColor);
+        if (sym) {
+          const cx = x + w * 0.5;
+          const cy = y + h * 0.55;
+          const fontSize = Math.max(6, Math.min(10, Math.min(w, h) * 0.55));
+          symbols.push(
+            `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="monospace" font-weight="700" font-size="${fontSize.toFixed(1)}" fill="#0f172a" stroke="#ffffff" stroke-width="0.35" paint-order="stroke">${sym}</text>`
+          );
+        }
+      }
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
-  <rect width="100%" height="100%" fill="#0f172a"/>
-  <g>${rects.join('')}</g>
+  const bgRect =
+    bgMode === 'transparent'
+      ? ''
+      : `
+  <rect width="100%" height="100%" fill="${bgMode === 'dark' ? '#0f172a' : '#ffffff'}"/>`;
+
+  let crosshairs = '';
+  if (options?.showCenterCrosshairs) {
+    const midX = pad + (sliceCols * bw) / 2;
+    const midY = pad + (rows * bh) / 2;
+    crosshairs = `
+  <g stroke="#ef4444" stroke-width="1" stroke-dasharray="4 3" opacity="0.75">
+    <line x1="${midX.toFixed(1)}" y1="${pad - 6}" x2="${midX.toFixed(1)}" y2="${(height - pad + 6).toFixed(1)}"/>
+    <line x1="${pad - 6}" y1="${midY.toFixed(1)}" x2="${(width - pad + 6).toFixed(1)}" y2="${midY.toFixed(1)}"/>
+  </g>`;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${bgRect}
+  <g>${rects.join('')}</g>${symbols.length ? `
+  <g>${symbols.join('')}</g>` : ''}${crosshairs}
 </svg>`;
 }

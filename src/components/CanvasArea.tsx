@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useMemo, lazy, Suspense } from 'react';
-import { AppState } from '../types';
+import { AppState, SavedMotif } from '../types';
 import { detectPlatform } from '../utils/platform';
 import { useHaptics } from '../utils/haptics';
 import { 
@@ -31,12 +31,36 @@ import {
   ArrowUp,
   ArrowDown,
   Sparkles,
-  X
+  X,
+  SquareDashed,
+  Shapes,
+  Copy,
+  Scissors,
+  ClipboardPaste,
+  FlipHorizontal,
+  FlipVertical,
+  RotateCw,
+  BookmarkPlus,
+  Bookmark,
+  EyeOff
 } from 'lucide-react';
-import { FastGridCanvas } from './FastGridCanvas';
+import { FastGridCanvas, CanvasBrushMode } from './FastGridCanvas';
 const Simulation3D = lazy(() => import('./Simulation3D').then((m) => ({ default: m.Simulation3D })));
 import { getStitchLattice, indexToSymbol } from '../utils/wrappingEngine';
-import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
+import { CatalogBead, getFinishBadge, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
+import { getSavedMotifs, saveMotifs } from '../utils/offlineDb';
+import {
+  clearSelectionRegion,
+  computeShapeCells,
+  extractSelectionMotif,
+  flipMotifH,
+  flipMotifV,
+  normalizeSelectionRect,
+  rotateMotif90,
+  SelectionRect,
+  ShapeToolType,
+  stampMotifOntoGrid,
+} from '../utils/patternTools';
 import { stampTextOntoGrid, shiftGridWrap } from '../utils/pixelFont';
 import { getContrastTextColor } from '../utils/colorContrast';
 
@@ -80,8 +104,19 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   
   // Custom interactive workspace sandbox states
   const [gridZoom, setGridZoom] = useState<number>(1.1); // Dynamic zoom multiplier
-  const [brushMode, setBrushMode] = useState<'draw' | 'erase' | 'bucket' | 'replace' | 'pipette' | 'pan'>('draw'); // active paint brush
-  const [isPainting, setIsPainting] = useState(false); // click-and-hold drag-paint tracking
+  const [brushMode, setBrushMode] = useState<CanvasBrushMode>('draw');
+  const [isPainting, setIsPainting] = useState(false);
+  const [shapeFilled, setShapeFilled] = useState(false);
+  const [shapesMenuOpen, setShapesMenuOpen] = useState(false);
+  const [motifsOpen, setMotifsOpen] = useState(false);
+  const [savedMotifs, setSavedMotifs] = useState<SavedMotif[]>([]);
+  const [clipboardMotif, setClipboardMotif] = useState<SavedMotif | null>(null);
+  const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
+  const [shapePreviewIndices, setShapePreviewIndices] = useState<Set<number>>(new Set());
+  const dragAnchorRef = useRef<{ r: number; c: number } | null>(null);
+  const shapePreviewRef = useRef<Set<number>>(new Set());
+  const isShapeTool = (m: CanvasBrushMode): m is ShapeToolType =>
+    m === 'line' || m === 'rect' || m === 'oval' || m === 'diamond' || m === 'triangle';
   const [gridTheme, setGridTheme] = useState<'slate' | 'amber' | 'emerald' | 'cobalt' | 'ebony'>('slate'); // Backdrop sandbox styling
   const [hoveredCell, setHoveredCell] = useState<{ r: number; c: number; color: string } | null>(null);
   const [symmetryMode, setSymmetryMode] = useState<'off' | 'horizontal' | 'vertical' | 'quad'>('off');
@@ -98,6 +133,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
   useEffect(() => {
     loadBeadCatalog().then(setCatalog);
+    getSavedMotifs().then(setSavedMotifs);
   }, []);
 
   // Memoize bead counts & colorblind symbols to avoid O(N) filtering on every cell hover
@@ -116,18 +152,23 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     return { colorCounts: counts, colorSymbols: symbols };
   }, [state.gridData]);
 
-  // Memoize nearest catalog SKU for each palette color
-  const paletteSkuMap = useMemo(() => {
+  // Memoize nearest material-matched catalog SKU & finish badge for each palette/grid color
+  const { paletteSkuMap, colorFinishBadges } = useMemo(() => {
     const map = new Map<string, { code: string; name: string; hex: string }>();
-    if (catalog.length === 0) return map;
-    for (const hex of state.palette) {
-      const m = matchHexToCatalogBead(hex, catalog, { excludeDiscontinued: true });
+    const badges = new Map<string, string>();
+    if (catalog.length === 0) return { paletteSkuMap: map, colorFinishBadges: badges };
+    const seen = new Set<string>(state.palette);
+    colorCounts.forEach((_, hex) => seen.add(hex));
+    seen.forEach((hex) => {
+      const m = matchHexToCatalogBead(hex, catalog, { material: state.material, excludeDiscontinued: true });
       if (m) {
         map.set(hex, { code: m.bead.code, name: m.bead.name, hex: m.bead.hex });
+        const b = getFinishBadge(m.bead.finish);
+        if (b) badges.set(hex, b);
       }
-    }
-    return map;
-  }, [state.palette, catalog]);
+    });
+    return { paletteSkuMap: map, colorFinishBadges: badges };
+  }, [state.palette, state.material, catalog, colorCounts]);
 
   const handleSnapPaletteToSkus = () => {
     if (catalog.length === 0) return;
@@ -135,7 +176,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     const remap = new Map<string, string>();
     const nextPalette: string[] = [];
     for (const hex of state.palette) {
-      const m = matchHexToCatalogBead(hex, catalog, { excludeDiscontinued: true });
+      const m = matchHexToCatalogBead(hex, catalog, { material: state.material, excludeDiscontinued: true });
       const snapped = m ? m.bead.hex : hex;
       remap.set(hex, snapped);
       if (!nextPalette.includes(snapped)) nextPalette.push(snapped);
@@ -165,6 +206,28 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   // Stop drag-painting & panning when mouse releases anywhere on screen & handle hotkeys
   useEffect(() => {
     const handleMouseUpGlobal = () => {
+      if (shapePreviewRef.current.size > 0) {
+        const preview = Array.from(shapePreviewRef.current);
+        shapePreviewRef.current = new Set();
+        setShapePreviewIndices(new Set());
+        pushToUndo(state.gridData);
+        setState(s => {
+          const next = [...s.gridData];
+          for (const idx of preview) {
+            const r = Math.floor(idx / s.cols);
+            const c = idx % s.cols;
+            const targets = new Set<number>([idx]);
+            if (symmetryMode === 'horizontal' || symmetryMode === 'quad') targets.add(r * s.cols + (s.cols - 1 - c));
+            if (symmetryMode === 'vertical' || symmetryMode === 'quad') targets.add((s.rows - 1 - r) * s.cols + c);
+            if (symmetryMode === 'quad') targets.add((s.rows - 1 - r) * s.cols + (s.cols - 1 - c));
+            targets.forEach((t) => {
+              if (t >= 0 && t < next.length) next[t] = s.activeColor;
+            });
+          }
+          return { ...s, sourceImage: null, gridData: next };
+        });
+      }
+      dragAnchorRef.current = null;
       setIsPainting(false);
       setIsPanning(false);
       panStartRef.current = null;
@@ -204,7 +267,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       window.removeEventListener('touchcancel', handleMouseUpGlobal);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleUndo, handleRedo, isModalOpen]);
+  }, [handleUndo, handleRedo, isModalOpen, state.gridData, symmetryMode, pushToUndo, setState]);
 
   // Non-passive wheel listener so Ctrl/Cmd+Wheel zooms the bead grid without triggering browser zoom
   useEffect(() => {
@@ -276,8 +339,127 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     });
   };
 
+  const handleDragCell = (index: number) => {
+    if (!isPainting) return;
+    const r = Math.floor(index / state.cols);
+    const c = index % state.cols;
+    if (brushMode === 'select' && dragAnchorRef.current) {
+      setSelectionRect({ r1: dragAnchorRef.current.r, c1: dragAnchorRef.current.c, r2: r, c2: c });
+      return;
+    }
+    if (isShapeTool(brushMode) && dragAnchorRef.current) {
+      const cells = computeShapeCells(
+        brushMode,
+        dragAnchorRef.current.r,
+        dragAnchorRef.current.c,
+        r,
+        c,
+        shapeFilled,
+        state.cols,
+        state.rows
+      );
+      const nextSet = new Set(cells);
+      shapePreviewRef.current = nextSet;
+      setShapePreviewIndices(nextSet);
+      return;
+    }
+    handleBeadPaint(index);
+  };
+
+  const handleCopySelection = () => {
+    if (!selectionRect) return;
+    const motif = extractSelectionMotif(state.gridData, state.cols, state.rows, selectionRect, 'Clipboard');
+    setClipboardMotif(motif);
+  };
+
+  const handleCutSelection = () => {
+    if (!selectionRect) return;
+    const motif = extractSelectionMotif(state.gridData, state.cols, state.rows, selectionRect, 'Clipboard');
+    setClipboardMotif(motif);
+    pushToUndo(state.gridData);
+    setState(s => ({
+      ...s,
+      sourceImage: null,
+      gridData: clearSelectionRegion(s.gridData, s.cols, s.rows, selectionRect),
+    }));
+  };
+
+  const handleTransformSelection = (op: 'rotate' | 'flipH' | 'flipV') => {
+    if (clipboardMotif && brushMode === 'stamp') {
+      const next = op === 'rotate' ? rotateMotif90(clipboardMotif) : op === 'flipH' ? flipMotifH(clipboardMotif) : flipMotifV(clipboardMotif);
+      setClipboardMotif(next);
+      return;
+    }
+    if (!selectionRect) return;
+    const { minR, minC } = normalizeSelectionRect(selectionRect);
+    const raw = extractSelectionMotif(state.gridData, state.cols, state.rows, selectionRect);
+    const transformed = op === 'rotate' ? rotateMotif90(raw) : op === 'flipH' ? flipMotifH(raw) : flipMotifV(raw);
+    pushToUndo(state.gridData);
+    setState(s => {
+      const cleared = clearSelectionRegion(s.gridData, s.cols, s.rows, selectionRect);
+      const stamped = stampMotifOntoGrid(cleared, s.cols, s.rows, transformed, minR, minC, false);
+      return { ...s, sourceImage: null, gridData: stamped };
+    });
+    setSelectionRect({
+      r1: minR,
+      c1: minC,
+      r2: Math.min(state.rows - 1, minR + transformed.rows - 1),
+      c2: Math.min(state.cols - 1, minC + transformed.cols - 1),
+    });
+  };
+
+  const handleSaveSelectionAsMotif = async () => {
+    if (!selectionRect) return;
+    const motif = extractSelectionMotif(
+      state.gridData,
+      state.cols,
+      state.rows,
+      selectionRect,
+      `Motif ${savedMotifs.length + 1}`
+    );
+    const next = [motif, ...savedMotifs].slice(0, 24);
+    setSavedMotifs(next);
+    setClipboardMotif(motif);
+    await saveMotifs(next);
+  };
+
+  const handleDeleteMotif = async (id: string) => {
+    const next = savedMotifs.filter(m => m.id !== id);
+    setSavedMotifs(next);
+    await saveMotifs(next);
+  };
+
   const startPainting = (index: number) => {
     if (brushMode === 'pan') return;
+
+    const r = Math.floor(index / state.cols);
+    const c = index % state.cols;
+
+    if (brushMode === 'select') {
+      dragAnchorRef.current = { r, c };
+      setSelectionRect({ r1: r, c1: c, r2: r, c2: c });
+      setIsPainting(true);
+      return;
+    }
+
+    if (isShapeTool(brushMode)) {
+      dragAnchorRef.current = { r, c };
+      const initial = new Set(computeShapeCells(brushMode, r, c, r, c, shapeFilled, state.cols, state.rows));
+      shapePreviewRef.current = initial;
+      setShapePreviewIndices(initial);
+      setIsPainting(true);
+      return;
+    }
+
+    if (brushMode === 'stamp' && clipboardMotif) {
+      pushToUndo(state.gridData);
+      setState(s => ({
+        ...s,
+        sourceImage: null,
+        gridData: stampMotifOntoGrid(s.gridData, s.cols, s.rows, clipboardMotif, r, c, true),
+      }));
+      return;
+    }
     
     if (brushMode === 'pipette') {
       const color = state.gridData[index];
@@ -580,6 +762,46 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               <Type size={12} />
               <span className="hidden md:inline">TEXT</span>
             </button>
+            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
+            <button
+              onClick={() => {
+                setBrushMode('select');
+                setShapesMenuOpen(false);
+              }}
+              className={`p-1.5 px-2 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+                brushMode === 'select'
+                  ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Marquee Select (Copy / Cut / Rotate / Flip / Save Motif)"
+            >
+              <SquareDashed size={12} />
+              <span className="hidden lg:inline">SELECT</span>
+            </button>
+            <button
+              onClick={() => setShapesMenuOpen(v => !v)}
+              className={`p-1.5 px-2 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+                shapesMenuOpen || isShapeTool(brushMode)
+                  ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Vector Shape Stamping (Line, Rect, Oval, Diamond, Triangle)"
+            >
+              <Shapes size={12} />
+              <span className="hidden lg:inline">SHAPES</span>
+            </button>
+            <button
+              onClick={() => setMotifsOpen(v => !v)}
+              className={`p-1.5 px-2 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+                motifsOpen || brushMode === 'stamp'
+                  ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+              title="Saved Reusable Motifs & Stamp Tool"
+            >
+              <Bookmark size={12} />
+              <span className="hidden xl:inline">MOTIFS</span>
+            </button>
           </div>
 
           {/* Wrap-Around Seam Shift (Cylinders, Lighter Cases, Chokers) */}
@@ -653,6 +875,118 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           >
             Close
           </button>
+        </div>
+      )}
+
+      {shapesMenuOpen && viewMode !== '3d' && (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 bg-[#041e21]/95 border border-teal-500/30 rounded-xl px-3 py-1.5 shrink-0 text-[10px]">
+          <span className="font-bold uppercase tracking-wider text-teal-300 mr-1">Shapes:</span>
+          {(['line', 'rect', 'oval', 'diamond', 'triangle'] as ShapeToolType[]).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setBrushMode(st)}
+              className={`px-2 py-1 rounded font-bold capitalize cursor-pointer border ${
+                brushMode === st
+                  ? 'bg-teal-600/40 text-teal-100 border-teal-400/50'
+                  : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+          <div className="w-[1px] h-4 bg-white/15 mx-1" />
+          <button
+            type="button"
+            onClick={() => setShapeFilled(f => !f)}
+            className={`px-2 py-1 rounded font-bold cursor-pointer border ${
+              shapeFilled
+                ? 'bg-amber-500/25 text-amber-200 border-amber-400/40'
+                : 'bg-white/5 text-slate-300 border-white/10'
+            }`}
+          >
+            {shapeFilled ? 'Filled' : 'Outline'}
+          </button>
+          <span className="text-slate-400 ml-auto hidden sm:inline">Drag on grid to draw shape</span>
+        </div>
+      )}
+
+      {(selectionRect || (brushMode === 'stamp' && clipboardMotif)) && viewMode !== '3d' && (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 bg-[#041e21]/95 border border-teal-500/35 rounded-xl px-3 py-1.5 shrink-0 text-[10px]">
+          <span className="font-bold uppercase tracking-wider text-teal-300 mr-1">
+            {brushMode === 'stamp' && clipboardMotif
+              ? `Stamp Motif (${clipboardMotif.cols}×${clipboardMotif.rows})`
+              : 'Selection'}
+          </span>
+          {selectionRect && (
+            <>
+              <button type="button" onClick={handleCopySelection} className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 font-bold flex items-center gap-1 cursor-pointer"><Copy size={11} /> Copy</button>
+              <button type="button" onClick={handleCutSelection} className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 font-bold flex items-center gap-1 cursor-pointer"><Scissors size={11} /> Cut</button>
+            </>
+          )}
+          {clipboardMotif && (
+            <button
+              type="button"
+              onClick={() => setBrushMode(brushMode === 'stamp' ? 'draw' : 'stamp')}
+              className={`px-2 py-1 rounded border font-bold flex items-center gap-1 cursor-pointer ${
+                brushMode === 'stamp'
+                  ? 'bg-teal-600/45 border-teal-400 text-white'
+                  : 'bg-white/5 hover:bg-white/15 border-white/10 text-teal-200'
+              }`}
+            >
+              <ClipboardPaste size={11} /> {brushMode === 'stamp' ? 'Click Grid to Stamp' : 'Paste / Stamp'}
+            </button>
+          )}
+          <button type="button" onClick={() => handleTransformSelection('rotate')} className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 font-bold flex items-center gap-1 cursor-pointer"><RotateCw size={11} /> Rot 90°</button>
+          <button type="button" onClick={() => handleTransformSelection('flipH')} className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 font-bold flex items-center gap-1 cursor-pointer"><FlipHorizontal size={11} /> Flip H</button>
+          <button type="button" onClick={() => handleTransformSelection('flipV')} className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 font-bold flex items-center gap-1 cursor-pointer"><FlipVertical size={11} /> Flip V</button>
+          {selectionRect && (
+            <button type="button" onClick={handleSaveSelectionAsMotif} className="px-2 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/35 text-emerald-200 font-bold flex items-center gap-1 cursor-pointer"><BookmarkPlus size={11} /> Save Motif</button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectionRect(null);
+              if (brushMode === 'stamp') setBrushMode('draw');
+            }}
+            className="ml-auto px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      )}
+
+      {motifsOpen && viewMode !== '3d' && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 bg-[#041e21]/95 border border-teal-500/30 rounded-xl px-3 py-2 shrink-0 text-[10px]">
+          <span className="font-bold uppercase tracking-wider text-teal-300">Saved Motifs ({savedMotifs.length}):</span>
+          {savedMotifs.length === 0 ? (
+            <span className="text-slate-400">Use Select tool to drag a region and click &ldquo;Save Motif&rdquo;.</span>
+          ) : (
+            savedMotifs.map((m) => (
+              <div key={m.id} className="flex items-center gap-1 bg-black/30 border border-white/10 rounded px-2 py-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClipboardMotif(m);
+                    setBrushMode('stamp');
+                  }}
+                  className="text-teal-200 hover:text-white font-bold cursor-pointer"
+                  title={`Click grid to stamp ${m.name} (${m.cols}×${m.rows})`}
+                >
+                  {m.name} ({m.cols}×{m.rows})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteMotif(m.id)}
+                  className="text-slate-500 hover:text-rose-400 cursor-pointer ml-1"
+                  aria-label={`Delete ${m.name}`}
+                >
+                  <X size={10} />
+                </button>
+              </div>
+            ))
+          )}
+          <button type="button" onClick={() => setMotifsOpen(false)} className="ml-auto text-slate-400 hover:text-white cursor-pointer">Close</button>
         </div>
       )}
 
@@ -758,11 +1092,11 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
             {/* High-DPI Canvas fast-path for >2,500 beads; DOM grid for <=2,500 beads */}
             <div className="relative overflow-hidden rounded-xl">
-              {state.sourceImage && (
+              {(state.sourceImage || state.traceOverlayImage) && (
                 <div
                   className="absolute inset-0 pointer-events-none transition-all duration-150 z-0"
                   style={{
-                    backgroundImage: `url('${state.sourceImage}')`,
+                    backgroundImage: `url('${state.sourceImage || state.traceOverlayImage}')`,
                     backgroundSize: state.fitMode === 'stretch' ? '100% 100%' : (state.fitMode || 'cover'),
                     backgroundPosition: 'center',
                     backgroundRepeat: 'no-repeat',
@@ -791,8 +1125,16 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 colorSymbols={colorSymbols}
                 brushMode={brushMode}
                 isPanning={isPanning}
+                freeformMode={Boolean(state.freeformMode)}
+                highlightedColor={state.highlightedColor || null}
+                showFinishBadges={Boolean(state.showFinishBadges)}
+                colorFinishBadges={colorFinishBadges}
+                rowOffsets={state.rowOffsets}
+                selectionRect={selectionRect}
+                shapePreviewIndices={shapePreviewIndices}
+                activeColor={state.activeColor}
                 onStartPaint={startPainting}
-                onDragPaint={(idx) => handleBeadPaint(idx)}
+                onDragPaint={handleDragCell}
                 onHoverCell={setHoveredCell}
               />
             ) : (
@@ -817,7 +1159,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                   const idxStr = target.getAttribute('data-index');
                   if (idxStr) {
                     const index = parseInt(idxStr, 10);
-                    handleBeadPaint(index);
+                    handleDragCell(index);
                     const rowIndex = Math.floor(index / state.cols);
                     const colIndex = index % state.cols;
                     const prevColor = state.gridData[index];
@@ -826,35 +1168,56 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 }
               }}
             >
-              {state.gridData.map((color, i) => {
+              {state.gridData.map((rawColor, i) => {
                 const rowIndex = Math.floor(i / state.cols);
                 const colIndex = i % state.cols;
-                
-                let transformStr = '';
-                if (isHalfDropRow && rowIndex % 2 === 1) {
-                  transformStr = `translateX(${(beadWidth * 0.5)}px)`;
-                } else if (isHalfDropCol && colIndex % 2 === 1) {
-                  transformStr = `translateY(${(beadHeight * 0.5)}px)`;
-                }
-                
-                const isEmpty = color === 'rgba(255,255,255,0.05)';
-                const currentBeadBg = isEmpty ? STAGE_THEMES[gridTheme].accent : color;
-                
-                // Row Tracking
+                const isPreview = shapePreviewIndices.has(i);
+                const color = isPreview ? state.activeColor : rawColor;
+                const isEmpty = !isPreview && color === 'rgba(255,255,255,0.05)';
+
+                const customRowShiftPx = (state.rowOffsets?.[rowIndex] ?? 0) * (beadWidth + 1);
+                const halfDropX = isHalfDropRow && rowIndex % 2 === 1 ? beadWidth * 0.5 : 0;
+                const halfDropY = isHalfDropCol && colIndex % 2 === 1 ? beadHeight * 0.5 : 0;
+                const tx = halfDropX + customRowShiftPx;
+                const ty = halfDropY;
+                const transformStr = tx !== 0 || ty !== 0 ? `translate(${tx}px, ${ty}px)` : '';
+
+                const currentBeadBg = isEmpty
+                  ? state.freeformMode
+                    ? 'transparent'
+                    : STAGE_THEMES[gridTheme].accent
+                  : color;
+
                 const isTrackedRow = activeRowTracker === null || activeRowTracker === rowIndex;
-                
+                const isDimmedByFind = Boolean(state.highlightedColor && !isEmpty && color !== state.highlightedColor);
+                const isMatchedByFind = Boolean(state.highlightedColor && !isEmpty && color === state.highlightedColor);
+                const normSel = selectionRect ? normalizeSelectionRect(selectionRect) : null;
+                const isSelected = Boolean(
+                  normSel &&
+                  rowIndex >= normSel.minR &&
+                  rowIndex <= normSel.maxR &&
+                  colIndex >= normSel.minC &&
+                  colIndex <= normSel.maxC
+                );
+                const badgeText = !isEmpty
+                  ? state.colorblindMode && state.colorblindMode !== 'none'
+                    ? colorSymbols.get(color) || ''
+                    : state.showFinishBadges
+                    ? colorFinishBadges.get(color) || ''
+                    : ''
+                  : '';
+
                 return (
                   <div 
                     key={i}
                     data-index={i}
                     onMouseDown={() => startPainting(i)}
                     onTouchStart={(e) => {
-                      // Note: We use touchstart on beads directly for the initial tap
                       if (e.touches.length === 1) startPainting(i);
                     }}
                     onMouseEnter={() => {
                       setHoveredCell({ r: rowIndex + 1, c: colIndex + 1, color: isEmpty ? 'Empty' : color });
-                      handleBeadPaint(i);
+                      handleDragCell(i);
                     }}
                     onMouseLeave={() => setHoveredCell(null)}
                     className={`bead ${brushMode === 'pan' ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-crosshair'} pb-[1px] border select-none flex items-center justify-center ${
@@ -863,15 +1226,23 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                       !isEmpty 
                         ? 'active shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.45),0_1.5px_2px_rgba(0,0,0,0.35)]' 
                         : ''
-                    } ${!isTrackedRow ? 'opacity-20 saturate-50' : 'opacity-100'}`}
+                    } ${!isTrackedRow || isDimmedByFind ? 'opacity-20 saturate-50' : isPreview ? 'opacity-80' : 'opacity-100'} ${
+                      isMatchedByFind ? 'ring-2 ring-amber-400 z-10' : ''
+                    } ${isSelected ? 'outline outline-1 outline-teal-300 bg-teal-400/20' : ''}`}
                     style={{ 
                       background: currentBeadBg,
                       transform: transformStr || undefined,
                       borderRadius: borderRadiusVal,
-                      borderColor: !showBeadBorders ? 'transparent' : (isEmpty ? 'rgba(255,255,255,0.02)' : color + '9d')
+                      borderColor: isEmpty && state.freeformMode
+                        ? 'transparent'
+                        : !showBeadBorders
+                        ? 'transparent'
+                        : isEmpty
+                        ? 'rgba(255,255,255,0.02)'
+                        : color + '9d'
                     }}
                   >
-                    {!isEmpty && state.colorblindMode && state.colorblindMode !== 'none' && beadWidth >= 14 && (
+                    {badgeText && beadWidth >= 13 && (
                       <span
                         className="font-mono font-extrabold leading-none pointer-events-none select-none"
                         style={{
@@ -879,7 +1250,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                           color: getContrastTextColor(color),
                         }}
                       >
-                        {colorSymbols.get(color) || ''}
+                        {badgeText}
                       </span>
                     )}
                   </div>
@@ -1114,6 +1485,55 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 }`}
               >
                 Rulers: {showRulers ? 'On' : 'Off'}
+              </button>
+
+              {activeRowTracker !== null && (
+                <div className="flex items-center gap-1 bg-black/30 px-1.5 py-0.5 rounded border border-teal-500/25" title="Per-row horizontal offset (for brick fringe / custom drops)">
+                  <span className="text-[9px] font-bold text-teal-300">Row Shift:</span>
+                  {[-0.5, 0, 0.5, 1].map((shift) => {
+                    const cur = state.rowOffsets?.[activeRowTracker] ?? 0;
+                    return (
+                      <button
+                        key={shift}
+                        type="button"
+                        onClick={() =>
+                          setState((s) => {
+                            const nextOffsets = { ...(s.rowOffsets || {}) };
+                            if (shift === 0) delete nextOffsets[activeRowTracker];
+                            else nextOffsets[activeRowTracker] = shift;
+                            return { ...s, rowOffsets: nextOffsets };
+                          })
+                        }
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold cursor-pointer ${
+                          cur === shift ? 'bg-teal-600/40 text-teal-100' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {shift > 0 ? `+${shift}` : shift}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <button 
+                onClick={() => setState(s => ({ ...s, freeformMode: !s.freeformMode }))}
+                className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all cursor-pointer border flex items-center gap-1 ${
+                  state.freeformMode ? 'bg-teal-500/15 border-teal-500/35 text-teal-200' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                }`}
+                title="Hide empty cells to preview true shaped silhouette"
+              >
+                <EyeOff size={10} />
+                <span>Freeform: {state.freeformMode ? 'On' : 'Off'}</span>
+              </button>
+
+              <button 
+                onClick={() => setState(s => ({ ...s, showFinishBadges: !s.showFinishBadges }))}
+                className={`px-2.5 py-1 rounded text-[10px] font-medium transition-all cursor-pointer border ${
+                  state.showFinishBadges ? 'bg-teal-500/15 border-teal-500/35 text-teal-200' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                }`}
+                title="Show subtle bead finish indicators (+ metallic/AB, - luster, / translucent)"
+              >
+                Finishes: {state.showFinishBadges ? 'On' : 'Off'}
               </button>
 
               <button 

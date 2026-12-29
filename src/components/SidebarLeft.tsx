@@ -132,7 +132,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           return {
             ...nextState,
             cols: calcCols,
-            rows: calcRows
+            rows: calcRows,
+            gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, calcCols, calcRows)
           };
         } else {
           // Flat specs
@@ -141,7 +142,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           return {
             ...nextState,
             cols: calcCols,
-            rows: calcRows
+            rows: calcRows,
+            gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, calcCols, calcRows)
           };
         }
       }
@@ -164,7 +166,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       return {
         ...s,
         tubularTargetDiameter: safeDiam,
-        cols: calcCols
+        cols: calcCols,
+        gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, calcCols, s.rows)
       };
     });
   };
@@ -177,7 +180,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       return {
         ...s,
         tubularTargetLength: safeLength,
-        rows: calcRows
+        rows: calcRows,
+        gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, s.cols, calcRows)
       };
     });
   };
@@ -196,7 +200,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       return {
         ...s,
         tubularTargetType: type,
-        cols: calcCols
+        cols: calcCols,
+        gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, calcCols, s.rows)
       };
     });
   };
@@ -209,7 +214,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       return {
         ...s,
         flatTargetWidth: safeWidth,
-        cols: calcCols
+        cols: calcCols,
+        gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, calcCols, s.rows)
       };
     });
   };
@@ -221,7 +227,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       return {
         ...s,
         flatTargetLength: safeLength,
-        rows: calcRows
+        rows: calcRows,
+        gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, s.cols, calcRows)
       };
     });
   };
@@ -291,7 +298,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             return {
               ...s,
               tubularTargetDiameter: clampedDiam,
-              cols: newCols
+              cols: newCols,
+              gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, newCols, s.rows)
             };
           });
         } else {
@@ -302,7 +310,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
             return {
               ...s,
               flatTargetWidth: nextWidth,
-              cols: nextCols
+              cols: nextCols,
+              gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, nextCols, s.rows)
             };
           });
         }
@@ -312,7 +321,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           const nextCols = Math.max(5, Math.min(100, Math.round(s.rows * imgRatio)));
           return {
             ...s,
-            cols: nextCols
+            cols: nextCols,
+            gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, nextCols, s.rows)
           };
         });
       }
@@ -437,14 +447,35 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                 <button
                   type="button"
                   onClick={() => {
-                    setState(s => ({ ...s, sourceImage: null }));
+                    setState(s => ({ ...s, traceOverlayImage: s.sourceImage, sourceImage: null }));
                   }}
                   className="w-full text-[10px] py-1 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/20 hover:border-teal-500/40 text-teal-300 font-semibold rounded transition-all cursor-pointer flex items-center justify-center gap-1 select-none"
-                  title="Locks the generated colors so you can paint on top of them without re-triggering the image generator"
+                  title="Locks generated beads so you can hand-paint cleanup while keeping a toggleable photo tracing underlay"
                 >
                   <Lock size={10} />
-                  <span>Freeze Pattern (Keep Colors & Paint)</span>
+                  <span>Freeze Pattern (Keep Photo Trace)</span>
                 </button>
+              )}
+              {!state.sourceImage && state.traceOverlayImage && (
+                <div className="flex items-center justify-between gap-2 bg-black/30 px-2 py-1.5 rounded border border-teal-500/25">
+                  <span className="text-[10px] text-teal-200 font-semibold">Trace Overlay: {state.overlayOpacity}%</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={80}
+                    value={state.overlayOpacity}
+                    onChange={(e) => setState(s => ({ ...s, overlayOpacity: parseInt(e.target.value, 10) }))}
+                    className="w-16 h-1 accent-teal-400"
+                    aria-label="Tracing overlay opacity"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setState(s => ({ ...s, traceOverlayImage: null }))}
+                    className="text-[10px] text-rose-300 hover:text-rose-200 font-bold cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
               )}
             </div>
             </>)}
@@ -1173,6 +1204,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     };
                     reader.readAsDataURL(file);
                   }
+                  e.target.value = '';
                 }} 
               />
               <button 
@@ -1408,6 +1440,37 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     >
                       Despeckle: {state.despeckle ? 'On' : 'Off'}
                     </button>
+                  </div>
+
+                  {/* Max Colors & Finish Filter */}
+                  <div className="pt-2 border-t border-white/5 space-y-2">
+                    <div>
+                      <div className="flex justify-between text-[10px] text-slate-300 mb-1">
+                        <span>Max Bead Colors</span>
+                        <span className="font-mono text-teal-300 font-bold">{state.maxColors ?? 16} colors</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={2}
+                        max={32}
+                        step={1}
+                        value={state.maxColors ?? 16}
+                        onChange={(e) => setState(s => ({ ...s, maxColors: parseInt(e.target.value, 10) }))}
+                        className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-teal-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-300 mb-1">Bead Finish Filter</label>
+                      <select
+                        value={state.finishFilter || 'all'}
+                        onChange={(e) => setState(s => ({ ...s, finishFilter: e.target.value as 'all' | 'no-metallic' | 'opaque-only' }))}
+                        className="w-full bg-black/30 border border-white/15 rounded px-2 py-1 text-[11px] text-white outline-none focus:border-teal-400 cursor-pointer"
+                      >
+                        <option value="all" className="bg-[#052326]">All Finishes</option>
+                        <option value="no-metallic" className="bg-[#052326]">Exclude Metallic / Galvanized / AB</option>
+                        <option value="opaque-only" className="bg-[#052326]">Opaque &amp; Matte Only</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
               </div>

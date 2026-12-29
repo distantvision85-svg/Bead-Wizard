@@ -348,7 +348,9 @@ export default function App() {
           style: state.style,
           material: state.material,
           ditherMode: state.ditherMode,
-          despeckle: state.despeckle
+          despeckle: state.despeckle,
+          maxColors: state.maxColors,
+          finishFilter: state.finishFilter
         },
         (newGrid) => {
           const prevGrid = stateRef.current.gridData;
@@ -388,7 +390,9 @@ export default function App() {
     state.style,
     state.material,
     state.ditherMode,
-    state.despeckle
+    state.despeckle,
+    state.maxColors,
+    state.finishFilter
   ]);
 
   if (currScreen === 'splash') {
@@ -621,7 +625,7 @@ export default function App() {
                     <X size={20} />
                   </button>
                 </div>
-                <SidebarRight state={state} setState={setState} />
+                <SidebarRight state={state} setState={setState} pushToUndo={pushToUndo} showToast={showToast} />
               </div>
             </div>
           </motion.div>

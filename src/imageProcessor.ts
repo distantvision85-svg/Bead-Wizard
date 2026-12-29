@@ -1,9 +1,17 @@
-import { deltaE2000, srgbToLab } from './data/beadCatalog';
-import { BeadMaterial, BeadingStyle } from './types';
+import { deltaE2000, srgbToLab, getCatalogSync, matchHexToCatalogBead, beadMatchesFinishFilter } from './data/beadCatalog';
+import { BeadMaterial, BeadingStyle, FinishFilterMode } from './types';
 import { getStitchLattice } from './utils/wrappingEngine';
 
 export function hexToRgb(hex: string) {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  const clean = hex.trim().replace(/^#/, '');
+  if (/^[a-f\d]{3}$/i.test(clean)) {
+    return {
+      r: parseInt(clean[0] + clean[0], 16),
+      g: parseInt(clean[1] + clean[1], 16),
+      b: parseInt(clean[2] + clean[2], 16),
+    };
+  }
+  const result = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(clean);
   return result
     ? {
         r: parseInt(result[1], 16),
@@ -28,8 +36,32 @@ interface PaletteEntry {
   lab: [number, number, number];
 }
 
-function preparePalette(palette: string[]): PaletteEntry[] {
-  return palette.map((hex) => {
+function preparePalette(
+  palette: string[],
+  material?: BeadMaterial,
+  finishFilter?: FinishFilterMode
+): PaletteEntry[] {
+  let effectivePalette = palette;
+  if (finishFilter && finishFilter !== 'all') {
+    const catalog = getCatalogSync();
+    if (catalog.length > 0) {
+      const filtered: string[] = [];
+      for (const hex of palette) {
+        const match = matchHexToCatalogBead(hex, catalog, {
+          material,
+          excludeDiscontinued: true,
+          finishFilter,
+        });
+        if (match && beadMatchesFinishFilter(match.bead, finishFilter)) {
+          if (!filtered.includes(match.bead.hex)) filtered.push(match.bead.hex);
+        }
+      }
+      if (filtered.length >= 2) {
+        effectivePalette = filtered;
+      }
+    }
+  }
+  return effectivePalette.map((hex) => {
     const rgb = hexToRgb(hex);
     return { hex, rgb, lab: srgbToLab(rgb.r, rgb.g, rgb.b) };
   });
@@ -89,9 +121,10 @@ export function getClosestColor(
 }
 
 /**
- * Real Lab-space K-Means clustering for 'K-Means Clustering (Precise)':
+ * Lab-space K-Means clustering:
  * Groups sampled cell colors into K perceptual clusters, then maps each cluster
- * centroid to its nearest CIEDE2000 palette bead for crisp, low-noise regions.
+ * centroid to its nearest CIEDE2000 palette bead. Returns both direct cell assignments
+ * and the deduplicated reduced palette (so Floyd-Steinberg dithering can also run on top).
  */
 function quantizeWithKMeans(
   bufR: Float32Array,
@@ -99,8 +132,9 @@ function quantizeWithKMeans(
   bufB: Float32Array,
   bufA: Uint8Array,
   pColors: PaletteEntry[],
+  maxColors = 16,
   maxIterations = 8
-): PaletteEntry[] | null {
+): { reducedPalette: PaletteEntry[]; cellAssignments: PaletteEntry[] } | null {
   const activeIndices: number[] = [];
   const labs: Array<[number, number, number]> = [];
   for (let i = 0; i < bufA.length; i++) {
@@ -111,8 +145,8 @@ function quantizeWithKMeans(
   }
   if (activeIndices.length === 0) return null;
 
-  const k = Math.min(pColors.length, Math.max(2, Math.min(16, activeIndices.length)));
-  // Deterministic evenly-spaced initialization (avoids flicker across re-runs)
+  const clampedMax = Math.max(2, Math.min(32, Math.round(maxColors)));
+  const k = Math.min(pColors.length, Math.max(2, Math.min(clampedMax, activeIndices.length)));
   const centroids: Array<[number, number, number]> = [];
   for (let c = 0; c < k; c++) {
     const sampleIdx = Math.floor((c * labs.length) / k);
@@ -162,7 +196,6 @@ function quantizeWithKMeans(
     }
   }
 
-  // Map each centroid to its nearest palette entry via CIEDE2000
   const centroidPalette: PaletteEntry[] = centroids.map((cent) => {
     let best = pColors[0];
     let bestDe = Infinity;
@@ -176,17 +209,25 @@ function quantizeWithKMeans(
     return best;
   });
 
+  const seenHex = new Set<string>();
+  const reducedPalette: PaletteEntry[] = [];
+  for (const entry of centroidPalette) {
+    if (!seenHex.has(entry.hex)) {
+      seenHex.add(entry.hex);
+      reducedPalette.push(entry);
+    }
+  }
+
   const cellAssignments = new Array<PaletteEntry>(bufA.length);
   for (let i = 0; i < activeIndices.length; i++) {
     cellAssignments[activeIndices[i]] = centroidPalette[assignments[i]];
   }
-  return cellAssignments;
+  return {
+    reducedPalette: reducedPalette.length > 0 ? reducedPalette : pColors,
+    cellAssignments,
+  };
 }
 
-/**
- * Sobel 3x3 edge-aware local contrast boost for 'Edge Awareness':
- * Preserves sharp foreground outlines before perceptual palette matching.
- */
 function applySobelEdgeBoost(
   bufR: Float32Array,
   bufG: Float32Array,
@@ -227,11 +268,6 @@ function applySobelEdgeBoost(
   }
 }
 
-/**
- * Isolated single-bead despeckle pass:
- * Replaces a single isolated bead whose 4 cardinal neighbors all share a different color
- * so small beadwork avoids tedious single-bead speckles.
- */
 function despeckleGrid(grid: string[], cols: number, rows: number): string[] {
   const out = [...grid];
   const EMPTY = 'rgba(255,255,255,0.05)';
@@ -271,15 +307,20 @@ export function processImageToGrid(
     material?: BeadMaterial;
     ditherMode?: 'none' | 'floyd-steinberg';
     despeckle?: boolean;
+    maxColors?: number;
+    finishFilter?: FinishFilterMode;
   },
   callback: (gridData: string[]) => void
 ): () => void {
   let cancelled = false;
   const img = new Image();
   img.crossOrigin = 'Anonymous';
+  img.onerror = () => {
+    if (cancelled) return;
+    callback(Array(cols * rows).fill('rgba(255,255,255,0.05)'));
+  };
   img.onload = () => {
     if (cancelled) return;
-    // Supersample at 4x physical aspect ratio and box-average each staggered bead cell
     const lattice =
       settings.style && settings.material
         ? getStitchLattice(settings.style, settings.material)
@@ -306,10 +347,6 @@ export function processImageToGrid(
       // Fallback for older browsers
     }
 
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((settings.rotation * Math.PI) / 180);
-    ctx.translate(-canvas.width / 2, -canvas.height / 2);
-
     const imgRatio = img.width / img.height;
     const cnvRatio = canvas.width / canvas.height;
 
@@ -334,23 +371,21 @@ export function processImageToGrid(
       }
     }
 
-    drawWidth *= settings.zoom;
-    drawHeight *= settings.zoom;
-
-    const x = (canvas.width - drawWidth) / 2 + (settings.panX * canvas.width) / 100;
-    const y = (canvas.height - drawHeight) / 2 + (settings.panY * canvas.height) / 100;
-
-    ctx.drawImage(img, x, y, drawWidth, drawHeight);
+    // Match CanvasArea CSS transform order: scale(zoom) translate(panX%, panY%) rotate(rotation)
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(settings.zoom, settings.zoom);
+    ctx.translate((settings.panX * canvas.width) / 100, (settings.panY * canvas.height) / 100);
+    ctx.rotate((settings.rotation * Math.PI) / 180);
+    ctx.drawImage(img, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     ctx.restore();
 
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const pColors = preparePalette(palette);
+    const pColors = preparePalette(palette, settings.material, settings.finishFilter);
     if (!pColors.length) {
       callback(Array(cols * rows).fill('rgba(255,255,255,0.05)'));
       return;
     }
 
-    // Box-average supersampled pixels across each bead's physical staggered footprint (prevents Moiré/aliasing)
     const bufR = new Float32Array(cols * rows);
     const bufG = new Float32Array(cols * rows);
     const bufB = new Float32Array(cols * rows);
@@ -406,15 +441,22 @@ export function processImageToGrid(
     }
 
     const useDither = settings.ditherMode === 'floyd-steinberg';
-    const kmeansAssignments =
-      engine === 'K-Means Clustering (Precise)' && !useDither
-        ? quantizeWithKMeans(bufR, bufG, bufB, bufA, pColors)
+    const maxColors = settings.maxColors ?? 16;
+    const shouldReducePalette =
+      engine === 'K-Means Clustering (Precise)' ||
+      (settings.maxColors !== undefined && settings.maxColors < pColors.length);
+    const kmeansResult = shouldReducePalette
+      ? quantizeWithKMeans(bufR, bufG, bufB, bufA, pColors, maxColors)
+      : null;
+    const activePalette = kmeansResult ? kmeansResult.reducedPalette : pColors;
+    const directAssignments =
+      engine === 'K-Means Clustering (Precise)' && !useDither && kmeansResult
+        ? kmeansResult.cellAssignments
         : null;
 
     const newGrid: string[] = new Array(cols * rows).fill('rgba(255,255,255,0.05)');
 
     for (let r = 0; r < rows; r++) {
-      // Serpentine (boustrophedon) scan suppresses directional dithering artifacts
       const leftToRight = !useDither || r % 2 === 0;
       const startC = leftToRight ? 0 : cols - 1;
       const endC = leftToRight ? cols : -1;
@@ -428,7 +470,7 @@ export function processImageToGrid(
         const gVal = Math.max(0, Math.min(255, bufG[idx]));
         const bVal = Math.max(0, Math.min(255, bufB[idx]));
 
-        const match = kmeansAssignments?.[idx] ?? findClosestInPrepared(rVal, gVal, bVal, pColors, engine);
+        const match = directAssignments?.[idx] ?? findClosestInPrepared(rVal, gVal, bVal, activePalette, engine);
         newGrid[idx] = match.hex;
 
         if (useDither) {

@@ -92,6 +92,17 @@ export type SimulationGeometryMode =
   | 'Flat Roll'
   | 'Board';
 
+export type FinishFilterMode = 'all' | 'no-metallic' | 'opaque-only';
+
+export interface SavedMotif {
+  id: string;
+  name: string;
+  cols: number;
+  rows: number;
+  cells: string[];
+  createdAt: number;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -107,6 +118,8 @@ export interface AppState {
   logicEngine: LogicEngine;
   spacing: number;
   sourceImage: string | null;
+  /** Optional photo underlay kept after freezing pattern for manual cleanup tracing */
+  traceOverlayImage?: string | null;
   activeColor: string;
   palette: string[];
   gridVisible: boolean;
@@ -126,6 +139,17 @@ export interface AppState {
   rotation: number; // 0, 90, 180, 270
   ditherMode?: 'none' | 'floyd-steinberg';
   despeckle?: boolean;
+  maxColors?: number; // 2..32 for K-Means & quantization
+  finishFilter?: FinishFilterMode;
+  // Interactive Canvas & Layout Enhancements (v1.5.0)
+  /** Per-row horizontal shift in bead widths (e.g. 0.5 for half-drop, -0.5, 1 for fringe stagger) */
+  rowOffsets?: Record<number, number>;
+  /** Currently spotlighted bead hex color ("Find / Highlight Bead") */
+  highlightedColor?: string | null;
+  /** Hide empty grid cells to preview shaped silhouettes */
+  freeformMode?: boolean;
+  /** Show subtle finish symbols (+ shiny/metallic, - luster, / transparent) on beads */
+  showFinishBadges?: boolean;
   // 3D Simulation & Wrapping Mode
   viewMode?: '2d' | '3d';
   simulationGeometry?: SimulationGeometryMode;

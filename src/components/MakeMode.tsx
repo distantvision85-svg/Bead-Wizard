@@ -63,7 +63,7 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
     const map: Record<string, { code: string; name: string }> = {};
     if (catalog.length === 0) return map;
     for (const item of chart.legend) {
-      const m = matchHexToCatalogBead(item.color, catalog, { excludeDiscontinued: true });
+      const m = matchHexToCatalogBead(item.color, catalog, { material: state.material, excludeDiscontinued: true });
       if (m) {
         map[item.symbol] = { code: m.bead.code, name: m.bead.name };
       }

@@ -1,4 +1,5 @@
 import { idbDelete, idbGet, idbKeys, idbSet } from '../utils/offlineDb';
+import type { BeadMaterial, FinishFilterMode } from '../types';
 
 export type BeadFinish =
   | 'opaque'
@@ -53,7 +54,7 @@ interface RawColumnarCatalog {
   ]>;
 }
 
-const CATALOG_CACHE_KEY = 'bead-catalog-v1.3.0';
+const CATALOG_CACHE_KEY = 'bead-catalog-v1.5.0';
 let cachedCatalog: CatalogBead[] | null = null;
 let cachedMeta: { schemaVersion: string; attribution: string; count: number } | null = null;
 let loadPromise: Promise<CatalogBead[]> | null = null;
@@ -103,14 +104,12 @@ export async function loadBeadCatalog(): Promise<CatalogBead[]> {
   if (loadPromise) return loadPromise;
 
   loadPromise = (async () => {
-    // 1. Try IndexedDB first (instant offline hydration)
     const cachedRaw = await idbGet<RawColumnarCatalog>(CATALOG_CACHE_KEY);
     if (cachedRaw && Array.isArray(cachedRaw.items) && cachedRaw.items.length > 0) {
       cachedCatalog = unpackColumnar(cachedRaw);
       return cachedCatalog;
     }
 
-    // 2. Fetch precached static bundle (served from PWA SW cache when offline)
     try {
       const resp = await fetch('./data/bead-catalog.json');
       if (resp.ok) {
@@ -118,7 +117,6 @@ export async function loadBeadCatalog(): Promise<CatalogBead[]> {
         const unpacked = unpackColumnar(raw);
         if (unpacked.length > 0) {
           cachedCatalog = unpacked;
-          // Persist in IndexedDB for next launch and evict older schema caches
           void idbSet(CATALOG_CACHE_KEY, raw).then(() => evictStaleCatalogCaches());
           return cachedCatalog;
         }
@@ -127,7 +125,6 @@ export async function loadBeadCatalog(): Promise<CatalogBead[]> {
       console.warn('Could not load bead-catalog.json:', err);
     }
 
-    // Do not poison cachedCatalog with [] on transient failure so callers can retry
     loadPromise = null;
     return [];
   })();
@@ -165,8 +162,16 @@ export function srgbToLab(r: number, g: number, b: number): [number, number, num
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+/** Supports both 6-digit (#rrggbb) and 3-digit (#rgb) hex strings */
 export function hexToRgbTuple(hex: string): [number, number, number] {
-  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  const clean = hex.trim().replace(/^#/, '');
+  if (/^[a-f\d]{3}$/i.test(clean)) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return [r, g, b];
+  }
+  const m = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(clean);
   if (!m) return [0, 0, 0];
   return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
 }
@@ -240,23 +245,77 @@ export function deltaE2000(lab1: [number, number, number], lab2: [number, number
   );
 }
 
-/** Find the closest real manufacturer bead SKU for any hex color using CIEDE2000 */
-export function matchHexToCatalogBead(
-  hex: string,
-  catalog: CatalogBead[],
-  options?: { brand?: string; line?: string; excludeDiscontinued?: boolean }
-): { bead: CatalogBead; deltaE: number } | null {
-  if (!catalog.length) return null;
-  const [r, g, b] = hexToRgbTuple(hex);
-  const targetLab = srgbToLab(r, g, b);
+/** Map an AppState BeadMaterial to exact catalog { brand, line, size } filters */
+export function materialToCatalogFilter(material?: BeadMaterial | string): { brand?: string; line?: string; size?: string } {
+  if (!material) return {};
+  const m = material.trim();
+  const sizeMatch = m.match(/(\d+\/0|\d+(?:\.\d+)?x\d+(?:\.\d+)?mm|\d+mm)/i);
+  const size = sizeMatch ? sizeMatch[1] : undefined;
 
+  if (m.startsWith('Miyuki Delica')) return { brand: 'Miyuki', line: 'Delica', size };
+  if (m.startsWith('Miyuki Round Seed')) return { brand: 'Miyuki', line: 'Round', size };
+  if (m.startsWith('Miyuki Half Tila')) return { brand: 'Miyuki', line: 'Half-Tila', size: '5x2.3mm' };
+  if (m.startsWith('Miyuki Quarter Tila')) return { brand: 'Miyuki', line: 'Quarter-Tila', size: '5x1.2mm' };
+  if (m.startsWith('Miyuki Tila')) return { brand: 'Miyuki', line: 'Tila', size: '5x5mm' };
+  if (m.startsWith('Miyuki Bugle')) return { brand: 'Miyuki', line: 'Bugle', size };
+  if (m.startsWith('Toho Treasures')) return { brand: 'Toho', line: 'Treasure', size };
+  if (m.startsWith('Toho Aiko')) return { brand: 'Toho', line: 'Aiko', size };
+  if (m.startsWith('Toho Demi-Round')) return { brand: 'Toho', line: 'Demi-Round', size };
+  if (m.startsWith('Toho Round Seed')) return { brand: 'Toho', line: 'Round', size };
+  if (m.startsWith('Preciosa Ornela')) return { brand: 'Preciosa', line: 'Rocaille', size };
+  if (m.startsWith('Preciosa Bicone')) return { brand: 'Preciosa Maxima', line: 'Bicone 5328', size };
+  if (m.startsWith('Charlotte Cut')) return { brand: 'Preciosa', line: 'Charlotte', size };
+  if (m.startsWith('Matubo SuperDuo')) return { brand: 'Matubo', line: 'SuperDuo', size: '2.5x5mm' };
+  if (m.startsWith('Matubo MiniDuo')) return { brand: 'Matubo', line: 'MiniDuo', size: '2x4mm' };
+  if (m.startsWith('Matubo GemDuo')) return { brand: 'Matubo', line: 'GemDuo', size: '8x5mm' };
+  if (m.startsWith('CzechMates Tile')) return { brand: 'CzechMates', line: 'Tile', size: '6x6mm' };
+  return {};
+}
+
+export function beadMatchesFinishFilter(bead: CatalogBead, filter?: FinishFilterMode): boolean {
+  if (!filter || filter === 'all') return true;
+  if (filter === 'no-metallic') {
+    return bead.finish !== 'metallic' && bead.finish !== 'galvanized' && bead.finish !== 'duracoat' && bead.finish !== 'ab';
+  }
+  if (filter === 'opaque-only') {
+    return bead.finish === 'opaque' || bead.finish === 'matte' || bead.finish === 'picasso';
+  }
+  return true;
+}
+
+/** Compact appearance symbol for bead finish overlays (+ metallic/AB/shiny, - luster/silk, / translucent) */
+export function getFinishBadge(finish: BeadFinish): '+' | '-' | '/' | '' {
+  switch (finish) {
+    case 'metallic':
+    case 'galvanized':
+    case 'duracoat':
+    case 'ab':
+    case 'silver_lined':
+      return '+';
+    case 'luster':
+    case 'silk':
+      return '-';
+    case 'transparent':
+      return '/';
+    default:
+      return '';
+  }
+}
+
+function searchCatalogOnce(
+  targetLab: [number, number, number],
+  catalog: CatalogBead[],
+  options: { brand?: string; line?: string; size?: string; excludeDiscontinued?: boolean; finishFilter?: FinishFilterMode }
+): { bead: CatalogBead; deltaE: number } | null {
   let best: CatalogBead | null = null;
   let bestDe = Infinity;
 
   for (const bead of catalog) {
-    if (options?.excludeDiscontinued && bead.discontinued) continue;
-    if (options?.brand && bead.brand !== options.brand) continue;
-    if (options?.line && bead.line !== options.line) continue;
+    if (options.excludeDiscontinued && bead.discontinued) continue;
+    if (options.brand && bead.brand !== options.brand) continue;
+    if (options.line && bead.line !== options.line) continue;
+    if (options.size && bead.size !== options.size) continue;
+    if (options.finishFilter && !beadMatchesFinishFilter(bead, options.finishFilter)) continue;
 
     // Guaranteed lower bound for CIEDE2000: SL <= 1.747, so |dL| / 1.75 <= deltaE2000
     if (best && Math.abs(targetLab[0] - bead.lab[0]) > bestDe * 1.75) continue;
@@ -268,6 +327,53 @@ export function matchHexToCatalogBead(
     }
   }
   return best ? { bead: best, deltaE: bestDe } : null;
+}
+
+/**
+ * Find the closest real manufacturer bead SKU for any hex color using CIEDE2000.
+ * When `material` is provided, filters by that material's brand/line/size first,
+ * falling back gracefully to brand+line -> brand -> full catalog if a subset has no entries.
+ */
+export function matchHexToCatalogBead(
+  hex: string,
+  catalog: CatalogBead[],
+  options?: {
+    brand?: string;
+    line?: string;
+    size?: string;
+    material?: BeadMaterial | string;
+    excludeDiscontinued?: boolean;
+    finishFilter?: FinishFilterMode;
+  }
+): { bead: CatalogBead; deltaE: number } | null {
+  if (!catalog.length) return null;
+  const [r, g, b] = hexToRgbTuple(hex);
+  const targetLab = srgbToLab(r, g, b);
+
+  const matFilter = options?.material ? materialToCatalogFilter(options.material) : {};
+  const brand = options?.brand ?? matFilter.brand;
+  const line = options?.line ?? matFilter.line;
+  const size = options?.size ?? matFilter.size;
+  const excludeDiscontinued = options?.excludeDiscontinued;
+  const finishFilter = options?.finishFilter;
+
+  // 1. Exact brand + line + size
+  if (brand || line || size) {
+    const exact = searchCatalogOnce(targetLab, catalog, { brand, line, size, excludeDiscontinued, finishFilter });
+    if (exact) return exact;
+  }
+  // 2. Brand + line (any size)
+  if (brand && line && size) {
+    const byLine = searchCatalogOnce(targetLab, catalog, { brand, line, excludeDiscontinued, finishFilter });
+    if (byLine) return byLine;
+  }
+  // 3. Brand only
+  if (brand && (line || size)) {
+    const byBrand = searchCatalogOnce(targetLab, catalog, { brand, excludeDiscontinued, finishFilter });
+    if (byBrand) return byBrand;
+  }
+  // 4. Full catalog fallback
+  return searchCatalogOnce(targetLab, catalog, { excludeDiscontinued, finishFilter });
 }
 
 /** Procedural CSS swatch styling (zero copyrighted swatch photos needed) */

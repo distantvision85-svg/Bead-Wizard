@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { AppState, BeadMaterial, SimulationGeometryMode } from '../types';
+import { hexToRgbTuple } from '../data/beadCatalog';
 import { 
   Rotate3d, 
   RotateCw, 
@@ -93,6 +94,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
     angleX.current = Math.max(-1.4, Math.min(1.4, angleX.current - deltaY * 0.007)); // lock vertical axes inversion
     
     previousCoords.current = { x: clientX, y: clientY };
+    scheduleRenderRef.current();
   };
 
   // Handle Drag End
@@ -377,7 +379,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         const px = cx + bead.rotatedX * disc;
         const py = cy + bead.rotatedY * disc;
 
-        const baseBeadRadius = Math.max(2, (state.spacing * 1.55) / 2);
+        const baseBeadRadius = Math.max(2, (spacingVal * 1.55) / 2);
         const screenBeadRadius = baseBeadRadius * disc * 0.95;
 
         // Diffuse lighting factor
@@ -422,11 +424,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         let r_val = 140, g_val = 145, b_val = 210, a_val = 1.0;
 
         if (bead.color.startsWith('#')) {
-          const hexClean = bead.color.replace('#', '');
-          const bigint = parseInt(hexClean, 16);
-          r_val = (bigint >> 16) & 255;
-          g_val = (bigint >> 8) & 255;
-          b_val = bigint & 255;
+          [r_val, g_val, b_val] = hexToRgbTuple(bead.color);
         } else if (rgbMatch) {
           r_val = parseInt(rgbMatch[0]) || 140;
           g_val = parseInt(rgbMatch[1]) || 145;
@@ -595,7 +593,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
             <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Projection Geometry</label>
             <div className="grid grid-cols-1 gap-1">
               <button 
-                onClick={() => setGeometry('Cylinder')}
+                onClick={() => handleSelectGeometry('Cylinder')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Cylinder' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
@@ -607,7 +605,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               </button>
               
               <button 
-                onClick={() => setGeometry('Stadium (Lighter)')}
+                onClick={() => handleSelectGeometry('Stadium (Lighter)')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Stadium (Lighter)' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
@@ -618,7 +616,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               </button>
 
               <button 
-                onClick={() => setGeometry('Ring / Band')}
+                onClick={() => handleSelectGeometry('Ring / Band')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Ring / Band' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
@@ -629,7 +627,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               </button>
 
               <button 
-                onClick={() => setGeometry('Crochet Rope (Helical)')}
+                onClick={() => handleSelectGeometry('Crochet Rope (Helical)')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Crochet Rope (Helical)' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
@@ -640,7 +638,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               </button>
 
               <button 
-                onClick={() => setGeometry('Flat Roll')}
+                onClick={() => handleSelectGeometry('Flat Roll')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Flat Roll' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
@@ -652,7 +650,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               </button>
 
               <button 
-                onClick={() => setGeometry('Board')}
+                onClick={() => handleSelectGeometry('Board')}
                 className={`px-2.5 py-1.5 rounded text-[11px] font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer text-left ${
                   geometry === 'Board' 
                     ? 'bg-teal-500/20 text-teal-200 border border-teal-500/35' 
@@ -725,6 +723,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
                 onClick={() => {
                   angleX.current = -0.45;
                   angleY.current = 0.35;
+                  scheduleRenderRef.current();
                 }}
                 className="py-1 px-2.5 rounded bg-white/5 text-slate-300 border border-white/5 hover:bg-white/10 transition-colors hover:text-white cursor-pointer text-[10px] font-bold flex items-center justify-center gap-1"
                 title="Reset presentation perspective view angles"

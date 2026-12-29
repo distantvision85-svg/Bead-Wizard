@@ -1,10 +1,11 @@
 /**
  * Zero-dependency IndexedDB persistence layer for Bead-Wizard offline storage.
  * Stores:
- *  - kv: active AppState draft, cached bead catalog, Make Mode progress
+ *  - kv: active AppState draft, cached bead catalog, Make Mode progress, saved motifs
  *  - projects: multi-project library with full grid & metadata
  *  - stash: user's owned bead inventory (SKU id -> grams/tubes)
  */
+import type { SavedMotif } from '../types';
 
 const DB_NAME = 'bead-wizard-offline-db';
 const DB_VERSION = 1;
@@ -85,6 +86,7 @@ export async function idbGet<T = unknown>(key: string): Promise<T | null> {
       const req = tx.objectStore('kv').get(key);
       req.onsuccess = () => resolve((req.result as T) ?? null);
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return null;
@@ -99,6 +101,7 @@ export async function idbSet(key: string, value: unknown): Promise<boolean> {
       tx.objectStore('kv').put(value, key);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return false;
@@ -113,6 +116,7 @@ export async function idbDelete(key: string): Promise<boolean> {
       tx.objectStore('kv').delete(key);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return false;
@@ -127,6 +131,7 @@ export async function idbKeys(): Promise<string[]> {
       const req = tx.objectStore('kv').getAllKeys();
       req.onsuccess = () => resolve(((req.result as IDBValidKey[]) || []).map(String));
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return [];
@@ -141,6 +146,7 @@ export async function saveProjectToDb(record: SavedProjectRecord): Promise<boole
       tx.objectStore('projects').put(record);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return false;
@@ -159,6 +165,7 @@ export async function listProjectsFromDb(): Promise<SavedProjectRecord[]> {
         resolve(list);
       };
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return [];
@@ -173,6 +180,7 @@ export async function deleteProjectFromDb(id: string): Promise<boolean> {
       tx.objectStore('projects').delete(id);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return false;
@@ -193,6 +201,7 @@ export async function getAllStash(): Promise<Record<string, StashEntry>> {
         resolve(map);
       };
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return {};
@@ -212,10 +221,20 @@ export async function setStashEntry(entry: StashEntry | null, skuId: string): Pr
       }
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
   } catch {
     return false;
   }
+}
+
+export async function getSavedMotifs(): Promise<SavedMotif[]> {
+  const motifs = await idbGet<SavedMotif[]>('saved-motifs');
+  return Array.isArray(motifs) ? motifs : [];
+}
+
+export async function saveMotifs(motifs: SavedMotif[]): Promise<boolean> {
+  return idbSet('saved-motifs', motifs);
 }
 
 export async function clearOfflineDb(): Promise<boolean> {
@@ -228,6 +247,7 @@ export async function clearOfflineDb(): Promise<boolean> {
       tx.objectStore('stash').clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
     });
     return true;
   } catch {
