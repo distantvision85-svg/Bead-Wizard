@@ -2,6 +2,10 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [2.0.1] - 2026-12-29
+### Fixed
+- **GitHub Pages Deployment Reliability (`.github/workflows/deploy.yml`)**: Split `Build and Deploy to GitHub Pages` into separate `build` and `deploy` (`needs: build`) jobs with `cancel-in-progress: false` to avoid the same-job artifact metadata race in `actions/deploy-pages@v4`.
+
 ## [2.0.0] - 2026-12-29
 ### Added
 - **True Offline Client-Side PDF Export (`src/utils/pdfExporter.ts`)**: Replaced the dead Android WebView `window.print()` path with a native `jsPDF` multi-page pattern exporter (embedded high-DPI bead chart, SKU Bill of Materials table, and RLE Word Chart) routed through Android's Share/Save sheet and Web downloads.
