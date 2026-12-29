@@ -1,3 +1,4 @@
+import { isNewerVersion } from '../src/utils/updateChecker';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -358,4 +359,12 @@ test('resizeGridPreservingBeads preserves painted beads across expansion and con
   assert.equal(shrunk.length, 6);
   assert.equal(shrunk[0], '#ef4444');
   assert.equal(shrunk[1 * 3 + 2], '#3b82f6');
+});
+
+test('isNewerVersion compares semantic versions accurately', () => {
+  assert.equal(isNewerVersion('1.6.4', '1.6.3'), true);
+  assert.equal(isNewerVersion('v2.0.0', '1.9.9'), true);
+  assert.equal(isNewerVersion('1.6.4', '1.6.4'), false);
+  assert.equal(isNewerVersion('1.6.2', '1.6.4'), false);
+  assert.equal(isNewerVersion('1.10.0', '1.9.5'), true);
 });

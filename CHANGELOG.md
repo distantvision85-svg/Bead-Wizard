@@ -2,6 +2,10 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [1.6.4] - 2026-12-29
+### Added
+- **In-App Update Checker in Preferences**: Added an **App Updates** section inside Preferences showing the installed version and runtime (`Android APK` / `Web PWA`), with a **Check for Updates** button that queries GitHub Releases (gracefully handling offline mode) and surfaces a one-tap **Download Android APK** link when a newer release is available.
+
 ## [1.6.3] - 2026-12-29
 ### Fixed
 - **Mobile Top Bar Redesign**: Replaced the oversized floating mobile header with a sleek, slim (`48px`) flush bar displaying the Bead Wizard ring emblem and app title cleanly on phones.

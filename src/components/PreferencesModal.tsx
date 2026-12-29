@@ -1,4 +1,5 @@
-import { saveOrShareFile } from '../utils/nativeBridge';
+import { saveOrShareFile, isNativeAndroid } from '../utils/nativeBridge';
+import { checkForAppUpdate, GITHUB_RELEASES_PAGE, UpdateCheckResult } from '../utils/updateChecker';
 import { MIN_GRID_DIM, MAX_GRID_DIM } from '../types';
 import { resizeGridPreservingBeads } from '../utils/patternTools';
 import React, { useState, useEffect, useRef } from 'react';
@@ -36,6 +37,30 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   onProjectsRestored,
 }) => {
   const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const installedVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.6.4';
+
+  const handleCheckForUpdates = async () => {
+    setCheckingUpdate(true);
+    try {
+      if (!isNativeAndroid() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update().catch(() => {});
+      }
+      const res = await checkForAppUpdate(installedVersion);
+      setUpdateResult(res);
+      if (res.status === 'update-available') {
+        showToast(`Update v${res.latestVersion} available!`, 'info');
+      } else if (res.status === 'up-to-date') {
+        showToast(`Bead Wizard v${installedVersion} is up to date.`, 'success');
+      } else if (res.status === 'offline') {
+        showToast('Offline — connect to check for updates.', 'info');
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -476,6 +501,57 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             >
               <div className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" />
             </button>
+          </div>
+
+          {/* App Updates */}
+          <div className="pt-3 border-t border-teal-900/40 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider">
+                App Updates
+              </label>
+              <span className="text-[10px] font-mono text-slate-400">
+                v{installedVersion} • {isNativeAndroid() ? 'Android APK' : 'Web PWA'}
+              </span>
+            </div>
+
+            <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-slate-300">
+                  {updateResult?.message || 'Check GitHub Releases for a newer version or Android APK.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={() => { void handleCheckForUpdates(); }}
+                  className="px-3 py-1.5 rounded-lg bg-teal-600/25 hover:bg-teal-600/45 disabled:opacity-50 border border-teal-500/40 text-teal-200 text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                >
+                  {checkingUpdate ? 'Checking…' : 'Check for Updates'}
+                </button>
+              </div>
+
+              {updateResult?.status === 'update-available' && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                  {updateResult.apkUrl && (
+                    <a
+                      href={updateResult.apkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 text-center py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+                    >
+                      Download Android APK (v{updateResult.latestVersion})
+                    </a>
+                  )}
+                  <a
+                    href={updateResult.releaseUrl || GITHUB_RELEASES_PAGE}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-bold transition-colors"
+                  >
+                    Release Notes
+                  </a>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Data Management */}
