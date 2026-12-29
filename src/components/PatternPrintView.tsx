@@ -1,3 +1,4 @@
+import { saveOrShareFile } from '../utils/nativeBridge';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BEAD_SPECS } from '../types';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
@@ -100,13 +101,11 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
           rowOffsets: state.rowOffsets,
         });
     const suffix = target ? `-panel-${target.panelIndex}-of-${target.totalPanels}` : '';
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bead-wizard-${state.cols}x${state.rows}${suffix}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveOrShareFile({
+      filename: `bead-wizard-${state.cols}x${state.rows}${suffix}.svg`,
+      content: svg,
+      mimeType: 'image/svg+xml;charset=utf-8',
+    });
   };
 
   const handleDownloadPng = () => {
@@ -132,10 +131,13 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const pngUrl = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = pngUrl;
-        a.download = `bead-wizard-${state.cols}x${state.rows}-${state.exportDpi || '300'}dpi.png`;
-        a.click();
+        const base64 = pngUrl.replace(/^data:image\/png;base64,/, '');
+        void saveOrShareFile({
+          filename: `bead-wizard-${state.cols}x${state.rows}-${state.exportDpi || '300'}dpi.png`,
+          content: base64,
+          mimeType: 'image/png',
+          isBase64: true,
+        });
       }
       URL.revokeObjectURL(url);
     };
@@ -158,13 +160,11 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
       wordChart: wordChart.lines,
       gridData: state.gridData,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bead-wizard-${state.cols}x${state.rows}.beadwizard.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveOrShareFile({
+      filename: `bead-wizard-${state.cols}x${state.rows}.beadwizard.json`,
+      content: JSON.stringify(payload, null, 2),
+      mimeType: 'application/json',
+    });
   };
 
   return (

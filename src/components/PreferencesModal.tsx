@@ -1,3 +1,4 @@
+import { saveOrShareFile } from '../utils/nativeBridge';
 import { MIN_GRID_DIM, MAX_GRID_DIM } from '../types';
 import { resizeGridPreservingBeads } from '../utils/patternTools';
 import React, { useState, useEffect, useRef } from 'react';
@@ -496,13 +497,11 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       projects,
                       stash,
                     };
-                    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const dlAnchorElem = document.createElement('a');
-                    dlAnchorElem.href = url;
-                    dlAnchorElem.download = `bead-wizard-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                    dlAnchorElem.click();
-                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    await saveOrShareFile({
+                      filename: `bead-wizard-backup-${new Date().toISOString().slice(0, 10)}.json`,
+                      content: JSON.stringify(payload),
+                      mimeType: 'application/json',
+                    });
                     showToast('Full studio backup exported!', 'success');
                   } catch {
                     showToast('Could not export backup.', 'error');

@@ -1,3 +1,4 @@
+import { registerAndroidBackHandler } from './utils/nativeBridge';
 import { EMPTY_BEAD_COLOR } from './utils/colorContrast';
 import { resizeGridPreservingBeads } from './utils/patternTools';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
@@ -308,6 +309,28 @@ export default function App() {
       return prev.slice(0, -1);
     });
   };
+
+  const backStateRef = useRef({ settingsPageOpen, printModeActive, currScreen });
+  backStateRef.current = { settingsPageOpen, printModeActive, currScreen };
+
+  useEffect(() => {
+    return registerAndroidBackHandler(() => {
+      const { settingsPageOpen: prefsOpen, printModeActive: printOpen, currScreen: screen } = backStateRef.current;
+      if (prefsOpen) {
+        setSettingsPageOpen(false);
+        return true;
+      }
+      if (printOpen) {
+        setPrintModeActive(false);
+        return true;
+      }
+      if (screen !== 'dashboard') {
+        setCurrScreen('dashboard');
+        return true;
+      }
+      return false;
+    });
+  }, []);
 
   const undoRedoRef = useRef({ handleUndo, handleRedo });
   undoRedoRef.current = { handleUndo, handleRedo };

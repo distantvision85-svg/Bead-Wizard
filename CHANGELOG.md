@@ -2,6 +2,13 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [1.6.0] - 2026-12-29
+### Added
+- **Offline Android App (Capacitor)**: Added Capacitor 6 Android wrapper (`com.distantvision.beadwizard`) that bundles the compiled studio and 4,597-SKU bead catalog directly inside `bead-wizard-v1.6.0-android.apk` for 100% offline installation and first launch.
+- **Native Android Share/Save Bridge**: Routed SVG, PNG, pattern JSON, and full studio backup exports through `@capacitor/filesystem` + `@capacitor/share` on Android while preserving Blob downloads on Web/PWA.
+- **Android Hardware Back Button**: Wired `@capacitor/app` back-button handling to close Preferences and Export modals first, return from sub-screens to the Dashboard, and minimize cleanly from the Dashboard.
+- **Automated APK Release Pipeline**: Updated GitHub Actions `release.yml` to compile and attach `bead-wizard-vX.Y.Z-android.apk` alongside `bead-wizard-vX.Y.Z-dist.zip` on every release.
+
 ## [1.5.1] - 2026-12-28
 ### Fixed
 - **PWA Update Activation**: Wired `updateSW(true)` from `src/main.tsx` into an interactive **Reload to Update** banner so waiting Service Workers activate immediately.

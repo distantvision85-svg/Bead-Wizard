@@ -29,3 +29,7 @@ dist-ssr
 *.sln
 *.sw?
 *.tsbuildinfo
+
+# Capacitor generated native project
+android/
+*.apk
