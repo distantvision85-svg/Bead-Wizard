@@ -1,3 +1,5 @@
+import { EMPTY_BEAD_COLOR } from './utils/colorContrast';
+import { resizeGridPreservingBeads } from './utils/patternTools';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SidebarLeft } from './components/SidebarLeft';
@@ -36,6 +38,8 @@ export default function App() {
   // Global Toast Notification System
   const [toast, setToast] = useState<{message: string, type: 'success' | 'info' | 'error'} | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
+  const updateSwRef = useRef<((reloadPage?: boolean) => Promise<void>) | null>(null);
 
   const showToast = (message: string, type: 'success' | 'info' | 'error' = 'info') => {
     setToast({ message, type });
@@ -83,11 +87,10 @@ export default function App() {
       ],
       gridVisible: true,
       overlayOpacity: 40,
-      stitchType: 'Full Wrap',
       material: 'Miyuki Delica 11/0',
       cols: 30,
       rows: 20,
-      gridData: Array(30 * 20).fill('rgba(255,255,255,0.05)'),
+      gridData: Array(30 * 20).fill(EMPTY_BEAD_COLOR),
       zoom: 1.0,
       panX: 0,
       panY: 0,
@@ -150,7 +153,13 @@ export default function App() {
       }
     });
     const onOfflineReady = () => showToast('Offline mode ready — 4,597 bead SKUs cached', 'success');
-    const onUpdateReady = () => showToast('New Bead Wizard version ready — reload to update', 'info');
+    const onUpdateReady = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ updateSW?: (reloadPage?: boolean) => Promise<void> }>).detail;
+      if (detail?.updateSW) {
+        updateSwRef.current = detail.updateSW;
+      }
+      setPwaUpdateAvailable(true);
+    };
     window.addEventListener('bead-wizard-offline-ready', onOfflineReady);
     window.addEventListener('bead-wizard-update-ready', onUpdateReady);
     return () => {
@@ -240,14 +249,23 @@ export default function App() {
     }
   };
 
+  type GridSnapshot = { cols: number; rows: number; gridData: string[] };
   const MAX_UNDO_HISTORY = 40;
-  const [undoStack, setUndoStack] = useState<string[][]>([]);
-  const [redoStack, setRedoStack] = useState<string[][]>([]);
+  const [undoStack, setUndoStack] = useState<GridSnapshot[]>([]);
+  const [redoStack, setRedoStack] = useState<GridSnapshot[]>([]);
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = settingsPageOpen || printModeActive;
+  const prevDimsRef = useRef({ cols: state.cols, rows: state.rows });
 
-  // Push current gridData snapshot to bounded undo stack
+  // Push current gridData + dimensions snapshot to bounded undo stack
   const pushToUndo = (gridSnapshot: string[]) => {
+    const snap: GridSnapshot = {
+      cols: stateRef.current.cols,
+      rows: stateRef.current.rows,
+      gridData: [...gridSnapshot],
+    };
     setUndoStack(prev => {
-      const next = [...prev, [...gridSnapshot]];
+      const next = [...prev, snap];
       return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
     });
     setRedoStack([]);
@@ -256,12 +274,18 @@ export default function App() {
   const handleUndo = () => {
     setUndoStack(prev => {
       if (prev.length === 0) return prev;
-      const previousGrid = prev[prev.length - 1];
+      const previous = prev[prev.length - 1];
+      const currentSnap: GridSnapshot = {
+        cols: stateRef.current.cols,
+        rows: stateRef.current.rows,
+        gridData: [...stateRef.current.gridData],
+      };
       setRedoStack(rPrev => {
-        const next = [...rPrev, [...stateRef.current.gridData]];
+        const next = [...rPrev, currentSnap];
         return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
       });
-      setState(s => ({ ...s, gridData: previousGrid }));
+      prevDimsRef.current = { cols: previous.cols, rows: previous.rows };
+      setState(s => ({ ...s, cols: previous.cols, rows: previous.rows, gridData: previous.gridData }));
       return prev.slice(0, -1);
     });
   };
@@ -269,12 +293,18 @@ export default function App() {
   const handleRedo = () => {
     setRedoStack(prev => {
       if (prev.length === 0) return prev;
-      const nextGrid = prev[prev.length - 1];
+      const nextSnap = prev[prev.length - 1];
+      const currentSnap: GridSnapshot = {
+        cols: stateRef.current.cols,
+        rows: stateRef.current.rows,
+        gridData: [...stateRef.current.gridData],
+      };
       setUndoStack(uPrev => {
-        const next = [...uPrev, [...stateRef.current.gridData]];
+        const next = [...uPrev, currentSnap];
         return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
       });
-      setState(s => ({ ...s, gridData: nextGrid }));
+      prevDimsRef.current = { cols: nextSnap.cols, rows: nextSnap.rows };
+      setState(s => ({ ...s, cols: nextSnap.cols, rows: nextSnap.rows, gridData: nextSnap.gridData }));
       return prev.slice(0, -1);
     });
   };
@@ -282,9 +312,10 @@ export default function App() {
   const undoRedoRef = useRef({ handleUndo, handleRedo });
   undoRedoRef.current = { handleUndo, handleRedo };
 
-  // Keyboard Shortcuts (Ctrl+Z, Ctrl+Y, Command+Shift+Z) — bound once on mount
+  // Keyboard Shortcuts (Ctrl+Z, Ctrl+Y, Command+Shift+Z) — guarded when modals are open
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (modalOpenRef.current) return;
       const target = e.target as HTMLElement | null;
       if (
         !target ||
@@ -296,7 +327,7 @@ export default function App() {
         return;
       }
 
-      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
 
       if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
@@ -317,12 +348,6 @@ export default function App() {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
-
-  // Clear paint history when grid layout changes
-  useEffect(() => {
-    setUndoStack([]);
-    setRedoStack([]);
-  }, [state.cols, state.rows]);
 
   useEffect(() => {
     if (skipImageReprocessOnceRef.current) {
@@ -356,7 +381,7 @@ export default function App() {
           const prevGrid = stateRef.current.gridData;
           if (
             prevGrid.length === newGrid.length &&
-            prevGrid.some((c) => c !== 'rgba(255,255,255,0.05)')
+            prevGrid.some((c) => c !== EMPTY_BEAD_COLOR)
           ) {
             pushToUndo(prevGrid);
           }
@@ -367,11 +392,17 @@ export default function App() {
     } else {
       const expectedSize = state.cols * state.rows;
       if (state.gridData.length !== expectedSize) {
+        const prevCols = prevDimsRef.current.cols;
+        const prevRows = prevDimsRef.current.rows;
         setState(s => ({
           ...s,
-          gridData: Array(expectedSize).fill('rgba(255,255,255,0.05)')
+          gridData:
+            s.gridData.length === prevCols * prevRows
+              ? resizeGridPreservingBeads(s.gridData, prevCols, prevRows, s.cols, s.rows)
+              : resizeGridPreservingBeads(s.gridData, s.cols, Math.ceil(s.gridData.length / Math.max(1, s.cols)), s.cols, s.rows)
         }));
       }
+      prevDimsRef.current = { cols: state.cols, rows: state.rows };
     }
   }, [
     state.sourceImage,
@@ -408,6 +439,42 @@ export default function App() {
           : undefined
       }}
     >
+      {/* Interactive PWA Update Banner (calls updateSW(true) to activate waiting SW) */}
+      <AnimatePresence>
+        {pwaUpdateAvailable && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="print:hidden fixed top-4 right-4 z-[998] px-4 py-2.5 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-3 border bg-teal-950/95 border-teal-400/50 text-teal-100 text-xs font-semibold"
+          >
+            <Info size={16} className="text-teal-300 shrink-0" />
+            <span>New Bead Wizard version ready</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (updateSwRef.current) {
+                  void updateSwRef.current(true);
+                } else {
+                  window.location.reload();
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold cursor-pointer transition-colors"
+            >
+              Reload to Update
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss update notification"
+              onClick={() => setPwaUpdateAvailable(false)}
+              className="p-1 text-teal-300 hover:text-white cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Global Toast Notification */}
       <AnimatePresence>
         {toast && (
@@ -656,7 +723,7 @@ export default function App() {
                 activeColors={[state.activeColor, state.palette[1] || '#ffffff']}
                 hasUnsavedEdits={!state.sourceImage && countPaintedBeads(state.gridData) > 0}
                 onCreate={(config) => {
-                  let initialData = Array(config.cols * config.rows).fill('rgba(255,255,255,0.05)');
+                  let initialData = Array(config.cols * config.rows).fill(EMPTY_BEAD_COLOR);
                   const cCount = config.cols;
                   const rCount = config.rows;
                   const primaryColor = state.activeColor;

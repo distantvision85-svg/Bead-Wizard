@@ -33,6 +33,8 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({
   const [catalog, setCatalog] = useState<CatalogBead[]>([]);
   const [stash, setStash] = useState<Record<string, StashEntry>>({});
   const [deductConfirm, setDeductConfirm] = useState(false);
+  const deductTimerRef = React.useRef<number | null>(null);
+  useEffect(() => () => { if (deductTimerRef.current) window.clearTimeout(deductTimerRef.current); }, []);
 
   useEffect(() => {
     loadBeadCatalog().then(setCatalog);
@@ -135,7 +137,8 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({
   const handleDeductFromStash = async () => {
     if (!deductConfirm) {
       setDeductConfirm(true);
-      setTimeout(() => setDeductConfirm(false), 4000);
+      if (deductTimerRef.current) window.clearTimeout(deductTimerRef.current);
+      deductTimerRef.current = window.setTimeout(() => setDeductConfirm(false), 4000);
       return;
     }
     setDeductConfirm(false);

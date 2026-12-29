@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import React, { useRef, useState, useEffect } from 'react';
 import { AppState, BeadMaterial, SimulationGeometryMode } from '../types';
 import { hexToRgbTuple } from '../data/beadCatalog';
@@ -170,7 +171,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           let rawColor = state.gridData[index];
           
           // Fallback of background grid
-          if (!rawColor || rawColor === 'rgba(255,255,255,0.05)') {
+          if (!rawColor || rawColor === EMPTY_BEAD_COLOR) {
             rawColor = 'rgba(255,255,255,0.07)';
           }
 

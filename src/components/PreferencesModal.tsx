@@ -1,3 +1,5 @@
+import { MIN_GRID_DIM, MAX_GRID_DIM } from '../types';
+import { resizeGridPreservingBeads } from '../utils/patternTools';
 import React, { useState, useEffect, useRef } from 'react';
 import { AppState } from '../types';
 import { clearOfflineDb, getAllStash, listProjectsFromDb, saveProjectToDb, setStashEntry, SavedProjectRecord, StashEntry } from '../utils/offlineDb';
@@ -183,12 +185,26 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         maxSpacingBound: nextMax,
                         spacing: nextSpacing,
                         ...(s.tubularSpecMode === 'dimensions'
-                          ? {
-                              cols:
-                                s.style.includes('Crochet') || s.style.includes('Tube')
-                                  ? Math.max(5, Math.min(100, Math.round((Math.PI * (s.tubularTargetDiameter ?? 15)) / nextSpacing)))
-                                  : Math.max(5, Math.min(100, Math.round((s.flatTargetWidth ?? 50) / nextSpacing))),
-                            }
+                          ? (() => {
+                              const isTubular =
+                                s.style.includes('Tubular') ||
+                                s.style.includes('Rope') ||
+                                s.style.includes('Spiral') ||
+                                s.style.includes('Crochet') ||
+                                s.style.includes('Pouch') ||
+                                s.style.includes('Bottle');
+                              const lattice = getStitchLattice(s.style, s.material);
+                              const effectiveStep = Math.max(0.2, nextSpacing || lattice.cellWidthMm);
+                              const nextCols = isTubular
+                                ? Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round((Math.PI * (s.tubularTargetDiameter ?? 15)) / effectiveStep)))
+                                : Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round((s.flatTargetWidth ?? 50) / effectiveStep)));
+                              return {
+                                cols: nextCols,
+                                gridData: s.sourceImage
+                                  ? s.gridData
+                                  : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, nextCols, s.rows),
+                              };
+                            })()
                           : {}),
                       };
                     });
@@ -219,12 +235,26 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         maxSpacingBound: nextMax,
                         spacing: nextSpacing,
                         ...(s.tubularSpecMode === 'dimensions'
-                          ? {
-                              cols:
-                                s.style.includes('Crochet') || s.style.includes('Tube')
-                                  ? Math.max(5, Math.min(100, Math.round((Math.PI * (s.tubularTargetDiameter ?? 15)) / nextSpacing)))
-                                  : Math.max(5, Math.min(100, Math.round((s.flatTargetWidth ?? 50) / nextSpacing))),
-                            }
+                          ? (() => {
+                              const isTubular =
+                                s.style.includes('Tubular') ||
+                                s.style.includes('Rope') ||
+                                s.style.includes('Spiral') ||
+                                s.style.includes('Crochet') ||
+                                s.style.includes('Pouch') ||
+                                s.style.includes('Bottle');
+                              const lattice = getStitchLattice(s.style, s.material);
+                              const effectiveStep = Math.max(0.2, nextSpacing || lattice.cellWidthMm);
+                              const nextCols = isTubular
+                                ? Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round((Math.PI * (s.tubularTargetDiameter ?? 15)) / effectiveStep)))
+                                : Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round((s.flatTargetWidth ?? 50) / effectiveStep)));
+                              return {
+                                cols: nextCols,
+                                gridData: s.sourceImage
+                                  ? s.gridData
+                                  : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, nextCols, s.rows),
+                              };
+                            })()
                           : {}),
                       };
                     });
@@ -460,7 +490,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   try {
                     const [projects, stash] = await Promise.all([listProjectsFromDb(), getAllStash()]);
                     const payload = {
-                      schemaVersion: '1.4.0',
+                      schemaVersion: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.1',
                       exportedAt: new Date().toISOString(),
                       state,
                       projects,
@@ -562,7 +592,13 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                     type="button"
                     onClick={async () => {
                       await clearOfflineDb();
-                      localStorage.clear();
+                      const bwPrefixes = ['bead-wizard', 'beadWizard', 'bw_'];
+                      for (let i = localStorage.length - 1; i >= 0; i--) {
+                        const k = localStorage.key(i);
+                        if (k && bwPrefixes.some((p) => k.startsWith(p))) {
+                          localStorage.removeItem(k);
+                        }
+                      }
                       window.location.reload();
                     }}
                     className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer"

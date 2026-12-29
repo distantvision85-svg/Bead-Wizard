@@ -27,6 +27,7 @@ import {
   flipMotifV,
   stampMotifOntoGrid,
   splitColumnsIntoPanels,
+  resizeGridPreservingBeads,
 } from '../src/utils/patternTools';
 import { stampTextOntoGrid, shiftGridWrap } from '../src/utils/pixelFont';
 import { getClosestColor } from '../src/imageProcessor';
@@ -338,4 +339,23 @@ test('patternTools shape rasterizer, motif rotation/flip invariants, and loom pa
   assert.equal(panels.length, 3);
   assert.equal(panels[0].colStart, 0);
   assert.equal(panels[panels.length - 1].colEnd, 100);
+});
+
+test('resizeGridPreservingBeads preserves painted beads across expansion and contraction', () => {
+  const original = Array(4 * 3).fill(EMPTY_BEAD_COLOR);
+  original[0] = '#ef4444'; // (r=0, c=0)
+  original[1 * 4 + 2] = '#3b82f6'; // (r=1, c=2)
+  original[2 * 4 + 3] = '#10b981'; // (r=2, c=3)
+
+  const expanded = resizeGridPreservingBeads(original, 4, 3, 6, 5);
+  assert.equal(expanded.length, 30);
+  assert.equal(expanded[0], '#ef4444');
+  assert.equal(expanded[1 * 6 + 2], '#3b82f6');
+  assert.equal(expanded[2 * 6 + 3], '#10b981');
+  assert.equal(expanded[4 * 6 + 5], EMPTY_BEAD_COLOR);
+
+  const shrunk = resizeGridPreservingBeads(expanded, 6, 5, 3, 2);
+  assert.equal(shrunk.length, 6);
+  assert.equal(shrunk[0], '#ef4444');
+  assert.equal(shrunk[1 * 3 + 2], '#3b82f6');
 });

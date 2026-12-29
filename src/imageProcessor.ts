@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from './utils/colorContrast';
 import { deltaE2000, srgbToLab, getCatalogSync, matchHexToCatalogBead, beadMatchesFinishFilter } from './data/beadCatalog';
 import { BeadMaterial, BeadingStyle, FinishFilterMode } from './types';
 import { getStitchLattice } from './utils/wrappingEngine';
@@ -115,7 +116,7 @@ export function getClosestColor(
   palette: string[],
   engine: string = 'CIEDE2000 Perceptual (Catalog)'
 ) {
-  if (!palette.length) return 'rgba(255,255,255,0.05)';
+  if (!palette.length) return EMPTY_BEAD_COLOR;
   const pColors = preparePalette(palette);
   return findClosestInPrepared(r, g, b, pColors, engine).hex;
 }
@@ -270,7 +271,7 @@ function applySobelEdgeBoost(
 
 function despeckleGrid(grid: string[], cols: number, rows: number): string[] {
   const out = [...grid];
-  const EMPTY = 'rgba(255,255,255,0.05)';
+  const EMPTY = EMPTY_BEAD_COLOR;
   for (let r = 1; r < rows - 1; r++) {
     for (let c = 1; c < cols - 1; c++) {
       const idx = r * cols + c;
@@ -317,7 +318,7 @@ export function processImageToGrid(
   img.crossOrigin = 'Anonymous';
   img.onerror = () => {
     if (cancelled) return;
-    callback(Array(cols * rows).fill('rgba(255,255,255,0.05)'));
+    callback(Array(cols * rows).fill(EMPTY_BEAD_COLOR));
   };
   img.onload = () => {
     if (cancelled) return;
@@ -334,7 +335,7 @@ export function processImageToGrid(
     canvas.height = Math.max(1, rows * cellPxH);
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      callback(Array(cols * rows).fill('rgba(255,255,255,0.05)'));
+      callback(Array(cols * rows).fill(EMPTY_BEAD_COLOR));
       return;
     }
 
@@ -382,7 +383,7 @@ export function processImageToGrid(
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const pColors = preparePalette(palette, settings.material, settings.finishFilter);
     if (!pColors.length) {
-      callback(Array(cols * rows).fill('rgba(255,255,255,0.05)'));
+      callback(Array(cols * rows).fill(EMPTY_BEAD_COLOR));
       return;
     }
 
@@ -454,7 +455,7 @@ export function processImageToGrid(
         ? kmeansResult.cellAssignments
         : null;
 
-    const newGrid: string[] = new Array(cols * rows).fill('rgba(255,255,255,0.05)');
+    const newGrid: string[] = new Array(cols * rows).fill(EMPTY_BEAD_COLOR);
 
     for (let r = 0; r < rows; r++) {
       const leftToRight = !useDither || r % 2 === 0;

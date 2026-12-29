@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import React, { useRef, useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { AppState, SavedMotif } from '../types';
 import { detectPlatform } from '../utils/platform';
@@ -126,6 +127,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   const [showRulers, setShowRulers] = useState(true);
   const [isPanning, setIsPanning] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const confirmClearTimerRef = useRef<number | null>(null);
+  useEffect(() => () => { if (confirmClearTimerRef.current) window.clearTimeout(confirmClearTimerRef.current); }, []);
   const [catalog, setCatalog] = useState<CatalogBead[]>([]);
   const [activeRowTracker, setActiveRowTracker] = useState<number | null>(null); // Current row highlighter
   const [platform] = useState(detectPlatform());
@@ -140,7 +143,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   const { colorCounts, colorSymbols } = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of state.gridData) {
-      if (c && c !== 'rgba(255,255,255,0.05)') {
+      if (c && c !== EMPTY_BEAD_COLOR) {
         counts.set(c, (counts.get(c) || 0) + 1);
       }
     }
@@ -297,7 +300,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
     let nextColor = state.activeColor;
     if (brushMode === 'erase') {
-      nextColor = 'rgba(255,255,255,0.05)';
+      nextColor = EMPTY_BEAD_COLOR;
     }
 
     setState(s => {
@@ -463,7 +466,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     
     if (brushMode === 'pipette') {
       const color = state.gridData[index];
-      if (color !== 'rgba(255,255,255,0.05)') {
+      if (color !== EMPTY_BEAD_COLOR) {
         setState(s => ({
           ...s,
           activeColor: color,
@@ -562,14 +565,15 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   const handleClearWorkspace = () => {
     if (!confirmClear) {
       setConfirmClear(true);
-      setTimeout(() => setConfirmClear(false), 3500);
+      if (confirmClearTimerRef.current) window.clearTimeout(confirmClearTimerRef.current);
+      confirmClearTimerRef.current = window.setTimeout(() => setConfirmClear(false), 3500);
       return;
     }
     pushToUndo(state.gridData);
     setState(s => ({
       ...s,
       sourceImage: null,
-      gridData: Array(s.cols * s.rows).fill('rgba(255,255,255,0.05)')
+      gridData: Array(s.cols * s.rows).fill(EMPTY_BEAD_COLOR)
     }));
     setConfirmClear(false);
   };
@@ -1163,7 +1167,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                     const rowIndex = Math.floor(index / state.cols);
                     const colIndex = index % state.cols;
                     const prevColor = state.gridData[index];
-                    setHoveredCell({ r: rowIndex + 1, c: colIndex + 1, color: prevColor === 'rgba(255,255,255,0.05)' ? 'Empty' : prevColor });
+                    setHoveredCell({ r: rowIndex + 1, c: colIndex + 1, color: prevColor === EMPTY_BEAD_COLOR ? 'Empty' : prevColor });
                   }
                 }
               }}
@@ -1173,7 +1177,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 const colIndex = i % state.cols;
                 const isPreview = shapePreviewIndices.has(i);
                 const color = isPreview ? state.activeColor : rawColor;
-                const isEmpty = !isPreview && color === 'rgba(255,255,255,0.05)';
+                const isEmpty = !isPreview && color === EMPTY_BEAD_COLOR;
 
                 const customRowShiftPx = (state.rowOffsets?.[rowIndex] ?? 0) * (beadWidth + 1);
                 const halfDropX = isHalfDropRow && rowIndex % 2 === 1 ? beadWidth * 0.5 : 0;

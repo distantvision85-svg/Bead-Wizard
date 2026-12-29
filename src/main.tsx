@@ -4,15 +4,19 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-// Register offline-first Service Worker with clean update lifecycle
+// Register offline-first Service Worker with clean update activation
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  registerSW({
+  const updateSW = registerSW({
     immediate: true,
     onOfflineReady() {
       window.dispatchEvent(new CustomEvent('bead-wizard-offline-ready'));
     },
     onNeedRefresh() {
-      window.dispatchEvent(new CustomEvent('bead-wizard-update-ready'));
+      window.dispatchEvent(
+        new CustomEvent('bead-wizard-update-ready', {
+          detail: { updateSW },
+        })
+      );
     },
   });
 }

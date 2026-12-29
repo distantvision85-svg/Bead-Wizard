@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from './colorContrast';
 import { BeadMaterial, BeadingStyle, BEAD_SPECS } from '../types';
 
 export type OffsetAxis = 'none' | 'col-half-drop' | 'row-half-drop' | 'helical' | 'paired-tilt' | 'raw-unit';
@@ -357,7 +358,7 @@ export function generateBeadCrochetStringingList(
   rows: number,
   colorToSymbol: Record<string, string>
 ): CrochetStringingResult {
-  const EMPTY = 'rgba(255,255,255,0.05)';
+  const EMPTY = EMPTY_BEAD_COLOR;
   const seq: string[] = [];
 
   // Draft row 0 is top of canvas; crocheting works bottom-up, so stringing is top-down (reversed crochet order)
@@ -451,7 +452,7 @@ export function generateCraftWordChart(
   style: BeadingStyle,
   material: BeadMaterial
 ): WordChartResult {
-  const EMPTY = 'rgba(255,255,255,0.05)';
+  const EMPTY = EMPTY_BEAD_COLOR;
   const spec = BEAD_SPECS[material] || BEAD_SPECS['Miyuki Delica 11/0'];
   const bpg = spec.beadsPerGram || 200;
 
@@ -598,7 +599,7 @@ export function exportPatternToSvg(
   material: BeadMaterial,
   options?: SvgExportOptions
 ): string {
-  const EMPTY = 'rgba(255,255,255,0.05)';
+  const EMPTY = EMPTY_BEAD_COLOR;
   const lattice = getStitchLattice(style, material);
   const spec = BEAD_SPECS[material] || BEAD_SPECS['Miyuki Delica 11/0'];
   const scale = 12; // px per mm

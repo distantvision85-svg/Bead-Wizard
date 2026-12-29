@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import React, { useEffect, useRef, useState } from 'react';
 import { 
   FolderOpen, 
@@ -167,7 +168,7 @@ export const FREE_PATTERN_CATALOG: CatalogPattern[] = [
             const isFlare = Math.sin(angle * 8) > 0.1;
             data.push(isFlare ? sunColors[2] : sunColors[3]); // solar flames / deep blue background
           } else {
-            data.push('rgba(255,255,255,0.05)'); // backdrop void
+            data.push(EMPTY_BEAD_COLOR); // backdrop void
           }
         }
       }
@@ -647,7 +648,7 @@ const PatternThumbnail: React.FC<{ pat: CatalogPattern }> = ({ pat }) => {
     for (let r = 0; r < pat.rows; r++) {
       for (let c = 0; c < pat.cols; c++) {
         const col = grid[r * pat.cols + c];
-        if (!col || col === 'rgba(255,255,255,0.05)') continue;
+        if (!col || col === EMPTY_BEAD_COLOR) continue;
         ctx.fillStyle = col;
         ctx.fillRect(c * cellW, r * cellH, Math.ceil(cellW), Math.ceil(cellH));
       }

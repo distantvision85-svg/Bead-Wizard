@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from './colorContrast';
 import type { BeadMaterial, SavedMotif } from '../types';
 import type { CatalogBead } from '../data/beadCatalog';
 import { matchHexToCatalogBead } from '../data/beadCatalog';
@@ -172,7 +173,7 @@ export function extractSelectionMotif(
   const cells: string[] = [];
   for (let r = clampedMinR; r <= clampedMaxR; r++) {
     for (let c = clampedMinC; c <= clampedMaxC; c++) {
-      cells.push(grid[r * cols + c] || 'rgba(255,255,255,0.05)');
+      cells.push(grid[r * cols + c] || EMPTY_BEAD_COLOR);
     }
   }
   return {
@@ -188,7 +189,7 @@ export function extractSelectionMotif(
 export function rotateMotif90(motif: SavedMotif): SavedMotif {
   const newCols = motif.rows;
   const newRows = motif.cols;
-  const cells = new Array<string>(newCols * newRows).fill('rgba(255,255,255,0.05)');
+  const cells = new Array<string>(newCols * newRows).fill(EMPTY_BEAD_COLOR);
   for (let r = 0; r < motif.rows; r++) {
     for (let c = 0; c < motif.cols; c++) {
       const nr = c;
@@ -200,7 +201,7 @@ export function rotateMotif90(motif: SavedMotif): SavedMotif {
 }
 
 export function flipMotifH(motif: SavedMotif): SavedMotif {
-  const cells = new Array<string>(motif.cols * motif.rows).fill('rgba(255,255,255,0.05)');
+  const cells = new Array<string>(motif.cols * motif.rows).fill(EMPTY_BEAD_COLOR);
   for (let r = 0; r < motif.rows; r++) {
     for (let c = 0; c < motif.cols; c++) {
       cells[r * motif.cols + (motif.cols - 1 - c)] = motif.cells[r * motif.cols + c];
@@ -210,7 +211,7 @@ export function flipMotifH(motif: SavedMotif): SavedMotif {
 }
 
 export function flipMotifV(motif: SavedMotif): SavedMotif {
-  const cells = new Array<string>(motif.cols * motif.rows).fill('rgba(255,255,255,0.05)');
+  const cells = new Array<string>(motif.cols * motif.rows).fill(EMPTY_BEAD_COLOR);
   for (let r = 0; r < motif.rows; r++) {
     for (let c = 0; c < motif.cols; c++) {
       cells[(motif.rows - 1 - r) * motif.cols + c] = motif.cells[r * motif.cols + c];
@@ -248,7 +249,7 @@ export function clearSelectionRegion(grid: string[], cols: number, rows: number,
   const next = [...grid];
   for (let r = Math.max(0, minR); r <= Math.min(rows - 1, maxR); r++) {
     for (let c = Math.max(0, minC); c <= Math.min(cols - 1, maxC); c++) {
-      next[r * cols + c] = 'rgba(255,255,255,0.05)';
+      next[r * cols + c] = EMPTY_BEAD_COLOR;
     }
   }
   return next;
@@ -325,4 +326,29 @@ export function splitColumnsIntoPanels(cols: number, maxPanelWidth: number): Loo
     }
   }
   return panels;
+}
+
+/**
+ * Resize a bead grid while preserving painted beads within the overlapping
+ * region and filling any newly added cells with EMPTY_BEAD_COLOR.
+ */
+export function resizeGridPreservingBeads(
+  oldGrid: string[],
+  oldCols: number,
+  oldRows: number,
+  newCols: number,
+  newRows: number
+): string[] {
+  const safeNewCols = Math.max(1, Math.round(newCols));
+  const safeNewRows = Math.max(1, Math.round(newRows));
+  const next = Array<string>(safeNewCols * safeNewRows).fill(EMPTY_BEAD_COLOR);
+  const copyRows = Math.min(Math.max(0, oldRows), safeNewRows);
+  const copyCols = Math.min(Math.max(0, oldCols), safeNewCols);
+  for (let r = 0; r < copyRows; r++) {
+    for (let c = 0; c < copyCols; c++) {
+      const val = oldGrid[r * oldCols + c];
+      if (val) next[r * safeNewCols + c] = val;
+    }
+  }
+  return next;
 }

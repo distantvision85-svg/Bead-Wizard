@@ -1,3 +1,4 @@
+import { EMPTY_BEAD_COLOR } from './colorContrast';
 /**
  * Compact 5x5 bitmap pixel font for stamping lettering, names, initials, and dates
  * directly onto beadwork grids (chokers, rings, bracelets, lighter cases).
@@ -82,7 +83,7 @@ export function stampTextOntoGrid(
 
 /** Wrap-around shift grid by (dc, dr) — essential for centering wrapped cylinder/lighter seams */
 export function shiftGridWrap(grid: string[], cols: number, rows: number, dc: number, dr: number): string[] {
-  const next = new Array<string>(cols * rows).fill('rgba(255,255,255,0.05)');
+  const next = new Array<string>(cols * rows).fill(EMPTY_BEAD_COLOR);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const nr = (((r + dr) % rows) + rows) % rows;

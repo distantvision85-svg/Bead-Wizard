@@ -1,3 +1,6 @@
+import { MIN_GRID_DIM, MAX_GRID_DIM } from '../types';
+import { resizeGridPreservingBeads } from '../utils/patternTools';
+import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import { getStitchLattice } from '../utils/wrappingEngine';
 import { OFFLINE_SAMPLE_IMAGE } from '../utils/sampleImage';
 import React, { useState } from 'react';
@@ -46,24 +49,6 @@ interface SidebarLeftProps {
   pushToUndo?: (snapshot: string[]) => void;
 }
 
-function resizeGridPreservingBeads(
-  oldGrid: string[],
-  oldCols: number,
-  oldRows: number,
-  newCols: number,
-  newRows: number
-): string[] {
-  const next = Array(newCols * newRows).fill('rgba(255,255,255,0.05)');
-  const copyRows = Math.min(oldRows, newRows);
-  const copyCols = Math.min(oldCols, newCols);
-  for (let r = 0; r < copyRows; r++) {
-    for (let c = 0; c < copyCols; c++) {
-      const val = oldGrid[r * oldCols + c];
-      if (val) next[r * newCols + c] = val;
-    }
-  }
-  return next;
-}
 
 export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushToUndo }) => {
   const [activeTab, setActiveTab] = useState<'plan' | 'handbook'>('plan');
@@ -122,13 +107,13 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           let calcCols = s.cols;
           if (tubularTargetType === 'outer') {
             const circ = Math.PI * tubularTargetDiameter;
-            calcCols = Math.max(5, Math.min(100, Math.round(circ / beadSize)));
+            calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / beadSize)));
           } else {
             const circ = Math.PI * (tubularTargetDiameter + beadSize);
-            calcCols = Math.max(5, Math.min(100, Math.round(circ / beadSize)));
+            calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / beadSize)));
           }
           // Calculate rows based on target length
-          const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / beadSize)));
+          const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(tubularTargetLength / beadSize)));
           return {
             ...nextState,
             cols: calcCols,
@@ -137,8 +122,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           };
         } else {
           // Flat specs
-          const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / beadSize)));
-          const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / beadSize)));
+          const calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(flatTargetWidth / beadSize)));
+          const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(flatTargetLength / beadSize)));
           return {
             ...nextState,
             cols: calcCols,
@@ -158,10 +143,10 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       let calcCols = s.cols;
       if (tubularTargetType === 'outer') {
         const circ = Math.PI * safeDiam;
-        calcCols = Math.max(5, Math.min(100, Math.round(circ / beadSize)));
+        calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / beadSize)));
       } else {
         const circ = Math.PI * (safeDiam + beadSize);
-        calcCols = Math.max(5, Math.min(100, Math.round(circ / beadSize)));
+        calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / beadSize)));
       }
       return {
         ...s,
@@ -176,7 +161,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   const handleTubularLengthChange = (lengthMm: number) => {
     const safeLength = Math.max(5, Math.min(1000, lengthMm));
     setState(s => {
-      const calcRows = Math.max(5, Math.min(100, Math.round(safeLength / beadSize)));
+      const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(safeLength / beadSize)));
       return {
         ...s,
         tubularTargetLength: safeLength,
@@ -192,10 +177,10 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       let calcCols = s.cols;
       if (type === 'outer') {
         const circ = Math.PI * tubularTargetDiameter;
-        calcCols = Math.max(5, Math.min(100, Math.round(circ / beadSize)));
+        calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / beadSize)));
       } else {
         const circ = Math.PI * (tubularTargetDiameter + beadSize);
-        calcCols = Math.max(5, Math.min(100, Math.round(circ / beadSize)));
+        calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / beadSize)));
       }
       return {
         ...s,
@@ -210,7 +195,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   const handleFlatWidthChange = (widthMm: number) => {
     const safeWidth = Math.max(5, Math.min(1000, widthMm));
     setState(s => {
-      const calcCols = Math.max(5, Math.min(100, Math.round(safeWidth / beadSize)));
+      const calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(safeWidth / beadSize)));
       return {
         ...s,
         flatTargetWidth: safeWidth,
@@ -223,7 +208,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   const handleFlatLengthChange = (lengthMm: number) => {
     const safeLength = Math.max(5, Math.min(1000, lengthMm));
     setState(s => {
-      const calcRows = Math.max(5, Math.min(100, Math.round(safeLength / beadSize)));
+      const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(safeLength / beadSize)));
       return {
         ...s,
         flatTargetLength: safeLength,
@@ -294,7 +279,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           const newDiam = (tubularTargetLength * imgRatio) / Math.PI;
           setState(s => {
             const clampedDiam = Math.max(4, Math.min(75, newDiam));
-            const newCols = Math.max(5, Math.min(100, Math.round((Math.PI * clampedDiam) / beadSize)));
+            const newCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round((Math.PI * clampedDiam) / beadSize)));
             return {
               ...s,
               tubularTargetDiameter: clampedDiam,
@@ -306,7 +291,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
           // Flat pattern target size is modulated based on the image's ratio
           setState(s => {
             const nextWidth = Math.max(10, Math.min(350, flatTargetLength * imgRatio));
-            const nextCols = Math.max(5, Math.min(100, Math.round(nextWidth / beadSize)));
+            const nextCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(nextWidth / beadSize)));
             return {
               ...s,
               flatTargetWidth: nextWidth,
@@ -318,7 +303,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       } else {
         // Direct Coordinate Mode (cols = rows * imgRatio)
         setState(s => {
-          const nextCols = Math.max(5, Math.min(100, Math.round(s.rows * imgRatio)));
+          const nextCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(s.rows * imgRatio)));
           return {
             ...s,
             cols: nextCols,
@@ -407,7 +392,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   setState(s => ({ 
                     ...s, 
                     sourceImage: null,
-                    gridData: Array(s.cols * s.rows).fill('rgba(255,255,255,0.05)')
+                    gridData: Array(s.cols * s.rows).fill(EMPTY_BEAD_COLOR)
                   }));
                 }}
                 className={`py-2 rounded px-1 text-[11px] font-bold tracking-wide transition-all cursor-pointer flex flex-col items-center justify-center gap-1 border ${
@@ -572,12 +557,12 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     
                     if (getStitchLattice(targetStyle, s.material).isTubular) {
                       const circ = Math.PI * preset.diameter;
-                      nextCols = Math.max(5, Math.min(100, Math.round(circ / specBead)));
-                      nextRows = Math.max(5, Math.min(100, Math.round(preset.height / specBead)));
+                      nextCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / specBead)));
+                      nextRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(preset.height / specBead)));
                     } else {
                       const perimeterFlat = Math.round(preset.diameter * Math.PI);
-                      nextCols = Math.max(5, Math.min(100, Math.round(perimeterFlat / specBead)));
-                      nextRows = Math.max(5, Math.min(100, Math.round(preset.height / specBead)));
+                      nextCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(perimeterFlat / specBead)));
+                      nextRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(preset.height / specBead)));
                     }
                     
                     const nextSize = nextCols * nextRows;
@@ -585,7 +570,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       ...nextState,
                       cols: nextCols,
                       rows: nextRows,
-                      gridData: s.sourceImage ? s.gridData : Array(nextSize).fill('rgba(255,255,255,0.05)')
+                      gridData: s.sourceImage ? s.gridData : Array(nextSize).fill(EMPTY_BEAD_COLOR)
                     };
                   });
                 }}
@@ -659,10 +644,11 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <label className="block text-[11px] mb-1 text-slate-400 font-medium">Bead Columns (W)</label>
                     <input 
                       type="number"
-                      min="5" max="100"
+                      min={MIN_GRID_DIM} max={MAX_GRID_DIM}
                       value={state.cols}
                       onChange={(e) => {
-                        const val = Math.max(5, Math.min(100, parseInt(e.target.value) || 5));
+                        const val = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, parseInt(e.target.value) || MIN_GRID_DIM));
+                        pushToUndo?.(state.gridData);
                         setState(s => ({ ...s, cols: val, gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, val, s.rows) }));
                       }}
                       className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
@@ -672,10 +658,11 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <label className="block text-[11px] mb-1 text-slate-400 font-medium">Bead Rows (H)</label>
                     <input 
                       type="number"
-                      min="5" max="100"
+                      min={MIN_GRID_DIM} max={MAX_GRID_DIM}
                       value={state.rows}
                       onChange={(e) => {
-                        const val = Math.max(5, Math.min(100, parseInt(e.target.value) || 5));
+                        const val = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, parseInt(e.target.value) || MIN_GRID_DIM));
+                        pushToUndo?.(state.gridData);
                         setState(s => ({ ...s, rows: val, gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, s.cols, val) }));
                       }}
                       className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
@@ -708,7 +695,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <option value="50x50">50 cols × 50 rows (Large Banner)</option>
                     <option value="60x40">60 cols × 40 rows (HD Showcase)</option>
                     <option value="80x60">80 cols × 60 rows</option>
-                    <option value="100x80">100 cols × 80 rows (Max Limit)</option>
+                    <option value="100x80">100 cols × 80 rows (Large)</option>
                   </select>
                 </div>
 
@@ -1047,19 +1034,19 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                               if (tubularTargetType === 'outer') {
                                 const circ = Math.PI * tubularTargetDiameter;
                                 const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
+                                calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / effSpacing)));
                               } else {
                                 const circ = Math.PI * (tubularTargetDiameter + newSpacing);
                                 const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
+                                calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / effSpacing)));
                               }
                               const effRowStep = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                              const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / effRowStep)));
+                              const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(tubularTargetLength / effRowStep)));
                               return { ...nextState, cols: calcCols, rows: calcRows };
                             } else {
                               const effFlat = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                              const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / effFlat)));
-                              const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / effFlat)));
+                              const calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(flatTargetWidth / effFlat)));
+                              const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(flatTargetLength / effFlat)));
                               return { ...nextState, cols: calcCols, rows: calcRows };
                             }
                           }
@@ -1101,19 +1088,19 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                           if (tubularTargetType === 'outer') {
                             const circ = Math.PI * tubularTargetDiameter;
                             const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
+                                calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / effSpacing)));
                           } else {
                             const circ = Math.PI * (tubularTargetDiameter + newSpacing);
                             const effSpacing = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                                calcCols = Math.max(5, Math.min(100, Math.round(circ / effSpacing)));
+                                calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(circ / effSpacing)));
                           }
                           const effRowStep = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                              const calcRows = Math.max(5, Math.min(100, Math.round(tubularTargetLength / effRowStep)));
+                              const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(tubularTargetLength / effRowStep)));
                           return { ...nextState, cols: calcCols, rows: calcRows };
                         } else {
                           const effFlat = Math.max(0.2, newSpacing + (s.calibrationOffset || 0));
-                          const calcCols = Math.max(5, Math.min(100, Math.round(flatTargetWidth / effFlat)));
-                          const calcRows = Math.max(5, Math.min(100, Math.round(flatTargetLength / effFlat)));
+                          const calcCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(flatTargetWidth / effFlat)));
+                          const calcRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Math.round(flatTargetLength / effFlat)));
                           return { ...nextState, cols: calcCols, rows: calcRows };
                         }
                       }

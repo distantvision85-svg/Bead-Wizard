@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BeadMaterial, BeadingStyle, BEAD_SPECS, SimulationGeometryMode } from '../types';
+import { BeadMaterial, BeadingStyle, BEAD_SPECS, SimulationGeometryMode, MIN_GRID_DIM, MAX_GRID_DIM } from '../types';
+import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import { checkMaterialCompatibility } from '../beadHandbook';
 import {
   calculateCabochonBezel,
@@ -7,6 +8,7 @@ import {
   calculateLighterCaseWrap,
   calculateRingWrap,
   WrappedFormResult,
+  getStitchLattice,
 } from '../utils/wrappingEngine';
 import { Sparkles, Check, AlertTriangle, Layers, Compass, Flame, Circle, Gem } from 'lucide-react';
 
@@ -154,16 +156,16 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate, active
     if (formTab === 'bezel') {
       return calculateCabochonBezel({ diameterMm: cabDiameterMm, material });
     }
-    const spec = BEAD_SPECS[material] || BEAD_SPECS['Miyuki Delica 11/0'];
-    const safeCols = Math.max(4, Math.min(200, Number.isFinite(customCols) ? Math.round(customCols) : 30));
-    const safeRows = Math.max(4, Math.min(200, Number.isFinite(customRows) ? Math.round(customRows) : 20));
+    const lattice = getStitchLattice(style, material);
+    const safeCols = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Number.isFinite(customCols) ? Math.round(customCols) : 30));
+    const safeRows = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, Number.isFinite(customRows) ? Math.round(customRows) : 20));
     return {
       formId: 'custom-flat',
       label: 'Custom Flat Grid',
       cols: safeCols,
       rows: safeRows,
-      physicalWidthMm: parseFloat((safeCols * spec.heightMm).toFixed(1)),
-      physicalHeightMm: parseFloat((safeRows * spec.widthMm).toFixed(1)),
+      physicalWidthMm: parseFloat((safeCols * lattice.cellWidthMm).toFixed(1)),
+      physicalHeightMm: parseFloat((safeRows * lattice.cellHeightMm).toFixed(1)),
       innerPerimeterMm: 0,
       neutralPerimeterMm: 0,
       seamStatus: 'flat-open',
@@ -213,7 +215,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate, active
       material,
       cols: computedWrap.cols,
       rows: computedWrap.rows,
-      bgColor: 'rgba(255,255,255,0.05)',
+      bgColor: EMPTY_BEAD_COLOR,
       seedWithPattern: seedPattern,
       isCrochet: activeStyle.toLowerCase().includes('crochet') || activeStyle.toLowerCase().includes('cobra'),
       simulationGeometry: computedWrap.recommended3DGeometry,

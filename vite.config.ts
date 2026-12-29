@@ -10,12 +10,15 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 
 export default defineConfig(() => {
   return {
     base: './',
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+    },
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['icon.svg', 'data/bead-catalog.json'],
+        includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'data/bead-catalog.json'],
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webmanifest}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
@@ -39,8 +42,8 @@ export default defineConfig(() => {
           short_name: 'Bead Wizard',
           description:
             'Offline-first bead pattern development engine, 4,597 SKU bead catalog, flat-to-3D wrapping system, and craft encyclopedia.',
-          theme_color: '#100e2b',
-          background_color: '#100e2b',
+          theme_color: '#023c40',
+          background_color: '#023c40',
           display: 'standalone',
           orientation: 'any',
           icons: [
@@ -48,6 +51,18 @@ export default defineConfig(() => {
               src: 'icon.svg',
               sizes: 'any',
               type: 'image/svg+xml',
+              purpose: 'any maskable',
+            },
+            {
+              src: 'icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any maskable',
+            },
+            {
+              src: 'icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
               purpose: 'any maskable',
             },
           ],

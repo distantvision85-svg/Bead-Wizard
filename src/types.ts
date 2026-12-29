@@ -1,3 +1,6 @@
+export const MIN_GRID_DIM = 4;
+export const MAX_GRID_DIM = 200;
+
 export type BeadingStyle =
   // Core Off-Loom Peyote Family
   | 'Peyote Stitch (Flat)'
@@ -124,7 +127,6 @@ export interface AppState {
   palette: string[];
   gridVisible: boolean;
   overlayOpacity: number;
-  stitchType: StitchType;
   material: BeadMaterial;
   cols: number;
   rows: number;
@@ -179,8 +181,6 @@ export interface AppState {
   uiDensity?: 'compact' | 'comfortable' | 'spacious';
   colorblindMode?: 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
   enableHaptics?: boolean;
-  enableAudio?: boolean;
-  snapTolerance?: 'off' | 'low' | 'medium' | 'high';
 }
 
 export interface BeadPhysicalSpec {

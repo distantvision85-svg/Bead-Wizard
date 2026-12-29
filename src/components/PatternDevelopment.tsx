@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppState, BeadingStyle, BeadMaterial } from '../types';
 import { 
   Sparkles, 
@@ -61,6 +62,13 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
   const [selectedPalette, setSelectedPalette] = useState(0);
   const [activeMotif, setActiveMotif] = useState<'checkers' | 'stripes' | 'center-diamond'>('checkers');
   const [themeStatus, setThemeStatus] = useState('');
+  const themeStatusTimerRef = useRef<number | null>(null);
+  useEffect(() => () => { if (themeStatusTimerRef.current) window.clearTimeout(themeStatusTimerRef.current); }, []);
+  const flashStatus = (msg: string) => {
+    setThemeStatus(msg);
+    if (themeStatusTimerRef.current) window.clearTimeout(themeStatusTimerRef.current);
+    themeStatusTimerRef.current = window.setTimeout(() => setThemeStatus(''), 2500);
+  };
 
   const applyColors = (colors: string[]) => {
     setState(s => ({
@@ -68,8 +76,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
       palette: [...colors, ...s.palette.filter(c => !colors.includes(c))].slice(0, 50),
       activeColor: colors[0]
     }));
-    setThemeStatus(`Synergized palette colors into active paint options.`);
-    setTimeout(() => setThemeStatus(''), 2500);
+    flashStatus(`Synergized palette colors into active paint options.`);
   };
 
   const applyMotifPattern = () => {
@@ -80,7 +87,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
     
     // Fallbacks if active palette lacks colors
     const activeColors = colors.length >= 3 ? colors : ['#ef4444', '#facc15', '#3b82f6', '#ffffff', '#111827'];
-    const retGrid = Array(cols * rows).fill('rgba(255,255,255,0.05)');
+    const retGrid = Array(cols * rows).fill(EMPTY_BEAD_COLOR);
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -101,7 +108,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
           } else if (dist < 12) {
             retGrid[idx] = activeColors[2];
           } else {
-            retGrid[idx] = 'rgba(255,255,255,0.05)';
+            retGrid[idx] = EMPTY_BEAD_COLOR;
           }
         }
       }
@@ -112,8 +119,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
       sourceImage: null,
       gridData: retGrid
     }));
-    setThemeStatus(`Injected math motif "${activeMotif}" onto seed grid.`);
-    setTimeout(() => setThemeStatus(''), 2500);
+    flashStatus(`Injected math motif "${activeMotif}" onto seed grid.`);
   };
 
   return (
