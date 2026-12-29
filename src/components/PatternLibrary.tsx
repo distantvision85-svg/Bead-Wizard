@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   FolderOpen, 
   BookOpen, 
@@ -629,12 +629,54 @@ export const FREE_PATTERN_CATALOG: CatalogPattern[] = [
   }
 ];
 
+
+const PatternThumbnail: React.FC<{ pat: CatalogPattern }> = ({ pat }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const grid = pat.generateGrid(pat.cols, pat.rows, pat.featuredColors);
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = '#061316';
+    ctx.fillRect(0, 0, w, h);
+    const cellW = w / pat.cols;
+    const cellH = h / pat.rows;
+    for (let r = 0; r < pat.rows; r++) {
+      for (let c = 0; c < pat.cols; c++) {
+        const col = grid[r * pat.cols + c];
+        if (!col || col === 'rgba(255,255,255,0.05)') continue;
+        ctx.fillStyle = col;
+        ctx.fillRect(c * cellW, r * cellH, Math.ceil(cellW), Math.ceil(cellH));
+      }
+    }
+  }, [pat]);
+  return (
+    <canvas
+      ref={canvasRef}
+      width={240}
+      height={110}
+      aria-label={`${pat.name} pattern preview`}
+      className="w-full h-[110px] rounded-xl border border-white/10 bg-[#061316] object-cover"
+    />
+  );
+};
+
 interface PatternLibraryProps {
   onLoadPattern: (pattern: CatalogPattern) => void;
   activeStatusId?: string;
+  hasUnsavedEdits?: boolean;
 }
 
-export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, activeStatusId }) => {
+export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, activeStatusId, hasUnsavedEdits = false }) => {
+  const [confirmLoadId, setConfirmLoadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirmLoadId) return;
+    const t = window.setTimeout(() => setConfirmLoadId(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmLoadId]);
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('All');
   const [filterDifficulty, setFilterDifficulty] = useState<string>('All');
@@ -713,7 +755,7 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
               <div 
                 key={pat.id}
                 className={`group relative flex flex-col bg-[#0b1c1e]/65 hover:bg-[#0f2a2e]/85 border ${
-                  isActive ? 'border-teal-500 shadow-[0_0_15px_rgba(20, 184, 166, 0.15)]' : 'border-white/10 hover:border-white/20'
+                  isActive ? 'border-teal-500 shadow-[0_0_15px_rgba(20,184,166,0.15)]' : 'border-white/10 hover:border-white/20'
                 } rounded-2xl p-4 sm:p-5 transition-all duration-300 overflow-hidden flex-1 justify-between`}
               >
                 <div className="space-y-4">
@@ -729,6 +771,9 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
                       {pat.difficulty}
                     </span>
                   </div>
+
+                  {/* Visual Pattern Preview */}
+                  <PatternThumbnail pat={pat} />
 
                   {/* Title and Specs */}
                   <div className="space-y-1">
@@ -773,14 +818,29 @@ export const PatternLibrary: React.FC<PatternLibraryProps> = ({ onLoadPattern, a
                 {/* Submit action load */}
                 <div className="pt-5 border-t border-white/5 mt-5">
                   <button
-                    onClick={() => onLoadPattern(pat)}
+                    type="button"
+                    onClick={() => {
+                      if (hasUnsavedEdits && confirmLoadId !== pat.id) {
+                        setConfirmLoadId(pat.id);
+                        return;
+                      }
+                      setConfirmLoadId(null);
+                      onLoadPattern(pat);
+                    }}
                     className={`w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      isActive 
+                      confirmLoadId === pat.id
+                        ? 'bg-amber-500/85 hover:bg-amber-400 text-slate-950 border border-amber-300 font-extrabold'
+                        : isActive
                         ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/35 font-extrabold'
-                        : 'bg-white/5 hover:bg-teal-600/35 text-slate-250 hover:text-white border border-white/10 hover:border-teal-500/30'
+                        : 'bg-white/5 hover:bg-teal-600/35 text-slate-200 hover:text-white border border-white/10 hover:border-teal-500/30'
                     }`}
                   >
-                    {isActive ? (
+                    {confirmLoadId === pat.id ? (
+                      <>
+                        <Layers size={13} />
+                        <span>Replace Current Canvas?</span>
+                      </>
+                    ) : isActive ? (
                       <>
                         <Check size={13} className="animate-pulse" />
                         <span>Pattern Active in Editor</span>

@@ -74,6 +74,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
   });
   const toggleSection = (key: 'workflow' | 'blueprint' | 'image') =>
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  const focusSection = (key: 'workflow' | 'blueprint' | 'image') =>
+    setOpenSections({ workflow: key === 'workflow', blueprint: key === 'blueprint', image: key === 'image' });
 
   const activeHandbook = BEADING_HANDBOOK[state.style] || BEADING_HANDBOOK['Peyote Stitch (Flat)'];
 
@@ -347,7 +349,34 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
       </div>
 
       {activeTab === 'plan' ? (
-        <div className="flex flex-col gap-4 flex-1 overflow-y-auto pr-1 select-none">
+        <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-1 select-none">
+          {/* Quick Section Switcher */}
+          <div className="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-lg border border-white/10 shrink-0">
+            {([
+              { key: 'workflow', label: 'Mode' },
+              { key: 'blueprint', label: 'Blueprint' },
+              { key: 'image', label: 'Image' },
+            ] as const).map((sec) => {
+              const onlyOpen =
+                openSections[sec.key] &&
+                !openSections[sec.key === 'workflow' ? 'blueprint' : 'workflow'] &&
+                !openSections[sec.key === 'image' ? 'blueprint' : 'image'];
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => focusSection(sec.key)}
+                  className={`py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
+                    onlyOpen || openSections[sec.key]
+                      ? 'bg-teal-600/25 text-teal-200 border border-teal-500/30'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {sec.label}
+                </button>
+              );
+            })}
+          </div>
           {/* Design Workflow Selector */}
           <div className="glass-panel p-3.5 shrink-0 flex flex-col gap-2.5">
             <button

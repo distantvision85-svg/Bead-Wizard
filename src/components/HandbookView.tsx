@@ -147,7 +147,7 @@ export const HandbookView: React.FC<HandbookViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Technique Picker */}
-            <div className="lg:col-span-4 bg-[#0b1c1e]/70 border border-white/10 rounded-2xl p-3 max-h-[68vh] overflow-y-auto space-y-1.5">
+            <div className="lg:col-span-4 bg-[#0b1c1e]/70 border border-white/10 rounded-2xl p-3 lg:max-h-[68vh] lg:overflow-y-auto space-y-1.5">
               {filteredEntries.map((item) => (
                 <button
                   key={item.style}

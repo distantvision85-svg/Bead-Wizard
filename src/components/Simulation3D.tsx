@@ -581,6 +581,8 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               Viewing Studio
             </span>
             <button 
+              type="button"
+              aria-label="Close Viewing Studio"
               onClick={() => setIsSettingsOpen(false)}
               className="text-slate-400 hover:text-white text-[10px] font-bold p-0.5"
             >
@@ -693,8 +695,8 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
               </div>
               <input 
                 type="range"
-                min="0.5"
-                max="2.0"
+                min="0.4"
+                max="2.5"
                 step="0.05"
                 value={scaleFactor}
                 onChange={(e) => setScaleFactor(parseFloat(e.target.value))}
@@ -737,11 +739,17 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           <div className="text-[9px] text-slate-400 leading-relaxed bg-white/[0.02] p-2 rounded border border-white/5 flex gap-1.5">
             <Info size={11} className="text-teal-400 shrink-0 mt-0.5" />
             <span>
-              {geometry === 'Cylinder' 
-                ? `Tube matches diagonal patterns for Cobra/Crochet stitch spirals.`
+              {geometry === 'Cylinder'
+                ? 'Tube wraps columns seamlessly around a cylindrical core for tubular peyote or crochet.'
+                : geometry === 'Stadium (Lighter)'
+                ? 'Stadium cross-section models rounded-rectangle sleeves like BIC Maxi/Mini lighter cases.'
+                : geometry === 'Ring / Band'
+                ? 'Circular torus band previews how your strip wears as a ring, bracelet, or choker.'
+                : geometry === 'Crochet Rope (Helical)'
+                ? 'Helical bead-crochet rope offsets each round by 1 bead to match true spiral slip-stitch.'
                 : geometry === 'Flat Roll'
-                ? `Scroll curves columns gently to highlight glass finish specular reflection gradients.`
-                : `Prism renders beads flat so you can inspect coordinates, textures and stitches.`
+                ? 'Scroll curves columns gently to highlight glass finish specular reflection gradients.'
+                : 'Flat Artisan Board renders beads on a level plane to inspect coordinates, textures, and stitches.'
               }
             </span>
           </div>
@@ -766,6 +774,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         <button
           onClick={() => setScaleFactor((prev) => Math.min(2.5, prev + 0.15))}
           className="w-10 h-10 rounded-full bg-black/60 hover:bg-teal-600 backdrop-blur-md border border-white/10 text-white font-bold text-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none"
+          aria-label="Zoom in 3D view"
           title="Zoom In (+)"
         >
           +
@@ -773,6 +782,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         <button
           onClick={() => setScaleFactor((prev) => Math.max(0.4, prev - 0.15))}
           className="w-10 h-10 rounded-full bg-black/60 hover:bg-teal-600 backdrop-blur-md border border-white/10 text-white font-bold text-xl flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none"
+          aria-label="Zoom out 3D view"
           title="Zoom Out (-)"
         >
           −

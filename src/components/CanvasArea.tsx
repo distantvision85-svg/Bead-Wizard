@@ -38,6 +38,7 @@ const Simulation3D = lazy(() => import('./Simulation3D').then((m) => ({ default:
 import { getStitchLattice, indexToSymbol } from '../utils/wrappingEngine';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
 import { stampTextOntoGrid, shiftGridWrap } from '../utils/pixelFont';
+import { getContrastTextColor } from '../utils/colorContrast';
 
 interface CanvasAreaProps {
   state: AppState;
@@ -47,6 +48,7 @@ interface CanvasAreaProps {
   handleUndo: () => void;
   handleRedo: () => void;
   pushToUndo: (snapshot: string[]) => void;
+  isModalOpen?: boolean;
 }
 
 const STAGE_THEMES = {
@@ -64,12 +66,15 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   redoStackLength,
   handleUndo,
   handleRedo,
-  pushToUndo
+  pushToUndo,
+  isModalOpen = false
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageScrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const draggingCustomColorRef = useRef<string | null>(null);
   
   const [settingsOpen, setSettingsOpen] = useState(false);
   
@@ -157,15 +162,6 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     });
   };
 
-  const getContrastText = (hex: string) => {
-    if (!hex.startsWith('#') || hex.length < 7) return '#ffffff';
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-    return luma > 150 ? '#0f172a' : '#ffffff';
-  };
-
   // Stop drag-painting & panning when mouse releases anywhere on screen & handle hotkeys
   useEffect(() => {
     const handleMouseUpGlobal = () => {
@@ -175,12 +171,13 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isModalOpen) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
       // Global Ctrl/Cmd+Z & Ctrl+Y are handled in App.tsx (avoid double-firing)
-      if (e.ctrlKey || e.metaKey) {
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
 
@@ -207,7 +204,22 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       window.removeEventListener('touchcancel', handleMouseUpGlobal);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo, isModalOpen]);
+
+  // Non-passive wheel listener so Ctrl/Cmd+Wheel zooms the bead grid without triggering browser zoom
+  useEffect(() => {
+    const el = stageScrollRef.current;
+    if (!el) return;
+    const onWheelNative = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        setGridZoom(prev => Math.max(0.4, Math.min(3.0, parseFloat((prev + delta).toFixed(1)))));
+      }
+    };
+    el.addEventListener('wheel', onWheelNative, { passive: false });
+    return () => el.removeEventListener('wheel', onWheelNative);
+  }, [state.viewMode]);
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
@@ -401,8 +413,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   return (
     <section className="flex-1 flex flex-col relative h-full min-w-0" ref={containerRef}>
       {/* Dynamic Header Toolbar Row */}
-      <div className="flex items-center justify-between mb-2 shrink-0 gap-2 flex-wrap bg-white/[0.02] border border-white/5 p-1 px-2 rounded-xl">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex items-center justify-between mb-2 shrink-0 gap-2 overflow-x-auto sm:overflow-visible flex-nowrap sm:flex-wrap hide-scrollbar bg-white/[0.02] border border-white/5 p-1 px-2 rounded-xl">
+        <div className="flex items-center gap-1.5 flex-nowrap sm:flex-wrap shrink-0">
           <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0">
             <button
               onClick={() => setState(s => ({ ...s, viewMode: '2d' }))}
@@ -429,6 +441,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </button>
           </div>
 
+          {viewMode !== '3d' && (
+          <>
           {/* History Undo/Redo Engine */}
           <div className="flex items-center bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0">
             <button
@@ -570,18 +584,22 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
           {/* Wrap-Around Seam Shift (Cylinders, Lighter Cases, Chokers) */}
           <div className="flex items-center bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0" title="Wrap-Around Pattern Shift (Seam Alignment)">
-            <button onClick={() => handleShiftGrid(-1, 0)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Left"><ArrowLeft size={12} /></button>
-            <button onClick={() => handleShiftGrid(1, 0)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Right"><ArrowRight size={12} /></button>
-            <button onClick={() => handleShiftGrid(0, -1)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Up"><ArrowUp size={12} /></button>
-            <button onClick={() => handleShiftGrid(0, 1)} className="p-1 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Down"><ArrowDown size={12} /></button>
+            <button type="button" aria-label="Wrap shift left" onClick={() => handleShiftGrid(-1, 0)} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Left"><ArrowLeft size={12} /></button>
+            <button type="button" aria-label="Wrap shift right" onClick={() => handleShiftGrid(1, 0)} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Right"><ArrowRight size={12} /></button>
+            <button type="button" aria-label="Wrap shift up" onClick={() => handleShiftGrid(0, -1)} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Up"><ArrowUp size={12} /></button>
+            <button type="button" aria-label="Wrap shift down" onClick={() => handleShiftGrid(0, 1)} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded cursor-pointer" title="Wrap Shift Down"><ArrowDown size={12} /></button>
           </div>
+          </>
+          )}
         </div>
 
-        {/* Viewport Zoom & HUD controls */}
+        {/* Viewport Zoom & HUD controls (2D mode only) */}
+        {viewMode !== '3d' && (
         <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0">
           <button
             onClick={() => setGridZoom(prev => Math.max(0.4, parseFloat((prev - 0.1).toFixed(1))))}
             className="p-1 px-1.5 text-slate-400 hover:text-white hover:bg-white/5 rounded transition-all cursor-pointer"
+            aria-label="Zoom out 2D grid"
             title="Zoom Out Grid"
           >
             <ZoomOut size={12} />
@@ -592,6 +610,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           <button
             onClick={() => setGridZoom(prev => Math.min(3.0, parseFloat((prev + 0.1).toFixed(1))))}
             className="p-1 px-1.5 text-slate-400 hover:text-white hover:bg-white/5 rounded transition-all cursor-pointer"
+            aria-label="Zoom in 2D grid"
             title="Zoom In Grid"
           >
             <ZoomIn size={12} />
@@ -606,6 +625,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             <span>RESET</span>
           </button>
         </div>
+        )}
       </div>
 
       {textStampOpen && viewMode !== '3d' && (
@@ -643,12 +663,28 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       ) : (
         <div 
           ref={stageScrollRef}
-          onWheel={(e) => {
-            if (e.ctrlKey || e.metaKey) {
-              e.preventDefault();
-              const delta = e.deltaY < 0 ? 0.1 : -0.1;
-              setGridZoom(prev => Math.max(0.4, Math.min(3.0, parseFloat((prev + delta).toFixed(1)))));
+          onTouchStart={(e) => {
+            if (e.touches.length === 2) {
+              setIsPainting(false);
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              pinchStartRef.current = { dist: Math.hypot(dx, dy), zoom: gridZoom };
             }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length === 2 && pinchStartRef.current) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              const curDist = Math.hypot(dx, dy);
+              if (pinchStartRef.current.dist > 0) {
+                const ratio = curDist / pinchStartRef.current.dist;
+                const nextZoom = Math.max(0.4, Math.min(3.0, parseFloat((pinchStartRef.current.zoom * ratio).toFixed(2))));
+                setGridZoom(nextZoom);
+              }
+            }
+          }}
+          onTouchEnd={() => {
+            pinchStartRef.current = null;
           }}
           onMouseDown={(e) => {
             if (brushMode === 'pan' && stageScrollRef.current) {
@@ -683,7 +719,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               {showRulers && (
                 <div
                   className="flex items-end mb-1"
-                  style={{ paddingLeft: '30px', gap: '1px' }}
+                  style={{ paddingLeft: '40px', gap: '1px' }}
                   aria-hidden="true"
                 >
                   {Array.from({ length: state.cols }, (_, c) => (
@@ -767,8 +803,10 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 gridTemplateColumns: `repeat(${state.cols}, ${beadWidth}px)`,
                 gridTemplateRows: `repeat(${state.rows}, ${beadHeight}px)`,
                 gap: '1px',
+                paddingRight: `${12 + (isHalfDropRow ? Math.ceil(beadWidth * 0.5) : 0)}px`,
+                paddingBottom: `${12 + (isHalfDropCol ? Math.ceil(beadHeight * 0.5) : 0)}px`,
                 background: gridTheme === 'ebony' ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.45)',
-                touchAction: isPainting ? 'none' : 'auto' // Prevent scroll while painting on touch
+                touchAction: brushMode === 'pan' ? 'auto' : 'none'
               }}
               onTouchMove={(e) => {
                 if (!isPainting || e.touches.length !== 1) return;
@@ -838,7 +876,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                         className="font-mono font-extrabold leading-none pointer-events-none select-none"
                         style={{
                           fontSize: `${Math.max(7, Math.min(11, Math.floor(beadWidth * 0.45)))}px`,
-                          color: getContrastText(color),
+                          color: getContrastTextColor(color),
                         }}
                       >
                         {colorSymbols.get(color) || ''}
@@ -858,7 +896,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       )}
 
       {/* Footer control panel and expanded workspace status controls */}
-      <div className={`glass-panel mt-2.5 flex flex-col shrink-0 relative w-full transition-all duration-300 overflow-hidden ${settingsOpen ? 'h-[160px]' : 'h-[62px]'}`}>
+      <div className={`glass-panel mt-2.5 flex flex-col shrink-0 relative w-full transition-all duration-300 ${settingsOpen ? 'max-h-[42vh] overflow-hidden' : 'h-[62px] overflow-hidden'}`}>
         
         {/* Row 1: Active Bead Palette & Sidebar Settings button */}
         <div className="flex items-center px-4 gap-3 h-[60px] shrink-0 w-full">
@@ -879,21 +917,28 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               </button>
             )}
 
-            {/* Custom Color Injector */}
+            {/* Custom Color Injector (replaces live drag color in-place to avoid palette bloat) */}
             <label 
-              className="w-5.5 h-5.5 bg-white/5 border border-white/10 hover:border-teal-500/30 hover:bg-teal-500/10 rounded-md flex items-center justify-center cursor-pointer transition-colors relative"
+              className="w-7 h-7 bg-white/5 border border-white/10 hover:border-teal-500/30 hover:bg-teal-500/10 rounded-md flex items-center justify-center cursor-pointer transition-colors relative"
               title="Add Custom Beading Color"
+              aria-label="Add Custom Beading Color"
             >
-              <Plus size={11} className="text-slate-400 hover:text-teal-300 pointer-events-none" />
+              <Plus size={12} className="text-slate-300 hover:text-teal-300 pointer-events-none" />
               <input 
                 type="color" 
+                aria-label="Pick custom beading color"
                 className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10" 
                 value={state.activeColor.startsWith('#') ? state.activeColor : '#f87171'} 
                 onChange={(e) => {
                   const newColor = e.target.value;
+                  const prevDrag = draggingCustomColorRef.current;
+                  draggingCustomColorRef.current = newColor;
                   setState(s => {
-                    const exists = s.palette.includes(newColor);
-                    const nextPalette = exists ? s.palette : [...s.palette, newColor];
+                    const base = prevDrag && prevDrag !== newColor
+                      ? s.palette.filter(c => c !== prevDrag)
+                      : s.palette;
+                    const exists = base.includes(newColor);
+                    const nextPalette = exists ? base : [...base, newColor];
                     return {
                       ...s,
                       activeColor: newColor,
@@ -901,14 +946,31 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                     };
                   });
                 }}
+                onBlur={() => {
+                  draggingCustomColorRef.current = null;
+                }}
               />
             </label>
+
+            {/* Touch-friendly Remove Active Swatch button */}
+            {state.palette.length > 2 && state.palette.includes(state.activeColor) && (
+              <button
+                type="button"
+                onClick={() => handleRemovePaletteColor(state.activeColor)}
+                aria-label="Remove active color from palette"
+                title="Remove active swatch from palette"
+                className="w-7 h-7 bg-white/5 border border-white/10 hover:border-red-500/40 hover:bg-red-950/40 text-slate-400 hover:text-red-300 rounded-md flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <Trash2 size={12} />
+              </button>
+            )}
           </div>
           
           <button 
             type="button"
+            aria-label="Scroll palette left"
             onClick={() => scroll('left')}
-            className="p-1 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
           >
             <ChevronLeft size={15} />
           </button>
@@ -921,12 +983,16 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               {state.palette.map(color => {
                 const sku = paletteSkuMap.get(color);
                 const tip = sku ? `${sku.code} • ${sku.name} (${color})` : color;
+                const isSelected = state.activeColor === color;
                 return (
                   <div key={color} className="relative group shrink-0">
-                    <div 
+                    <button
+                      type="button"
                       onClick={() => setState(s => ({ ...s, activeColor: color }))}
-                      className={`w-6 h-6 rounded-md border-2 cursor-pointer transition-transform ${
-                        state.activeColor === color ? 'border-teal-300 scale-115 shadow-md shadow-teal-500/20' : 'border-transparent hover:scale-105'
+                      aria-label={`Select color ${tip}`}
+                      aria-pressed={isSelected}
+                      className={`w-7 h-7 rounded-md border-2 cursor-pointer transition-transform block ${
+                        isSelected ? 'border-teal-300 scale-110 shadow-md shadow-teal-500/20' : 'border-transparent hover:scale-105'
                       }`}
                       style={{ background: color }}
                       title={tip}
@@ -937,9 +1003,9 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                         onClick={(e) => { e.stopPropagation(); handleRemovePaletteColor(color); }}
                         aria-label={`Remove ${tip} from palette`}
                         title="Remove swatch"
-                        className="hidden group-hover:flex absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-slate-900 border border-white/30 text-white items-center justify-center cursor-pointer z-20"
+                        className="hidden group-hover:flex focus:flex absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900 border border-white/30 text-white items-center justify-center cursor-pointer z-20"
                       >
-                        <X size={8} />
+                        <X size={9} />
                       </button>
                     )}
                   </div>
@@ -950,14 +1016,18 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
           <button 
             type="button"
+            aria-label="Scroll palette right"
             onClick={() => scroll('right')}
-            className="p-1 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
           >
             <ChevronRight size={15} />
           </button>
 
           <div className="pl-2 flex shrink-0 border-l border-white/10 h-[30px] items-center gap-1.5 ml-1">
             <button 
+              type="button"
+              aria-label="Toggle Quick Workspace Controls"
+              aria-expanded={settingsOpen}
               onClick={() => setSettingsOpen(!settingsOpen)}
               className={`p-1.5 rounded-md transition-colors cursor-pointer ${settingsOpen ? 'bg-teal-600/30 text-white border border-teal-500/30' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
               title="Quick Workspace Controls"
@@ -968,7 +1038,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
         </div>
 
         {/* Row 2: Live Space coordinates and Dynamic Palette modifiers (visible when open) */}
-        <div className="flex-1 border-t border-white/10 bg-[#070617]/50 p-4 space-y-3.5 overflow-hidden">
+        {settingsOpen && (
+        <div className="flex-1 border-t border-white/10 bg-[#070617]/50 p-3 sm:p-4 space-y-3 overflow-y-auto">
           <div className="flex items-center justify-between gap-4 flex-wrap text-xs text-slate-300">
             {/* Sandbox Theme Customizer */}
             <div className="flex items-center gap-2">
@@ -1109,6 +1180,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             )}
           </div>
         </div>
+        )}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
-import React from 'react';
-import { AppState, BeadMaterial, StitchType, BEAD_SPECS } from '../types';
+import React, { useMemo } from 'react';
+import { AppState, BeadMaterial, BEAD_SPECS } from '../types';
 import { BEADING_HANDBOOK, checkMaterialCompatibility } from '../beadHandbook';
+import { countPaintedBeads, isEmptyBead } from '../utils/colorContrast';
 import { Lightbulb, AlertTriangle } from 'lucide-react';
 
 interface SidebarRightProps {
@@ -10,14 +11,27 @@ interface SidebarRightProps {
 
 export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) => {
   const activeHandbook = BEADING_HANDBOOK[state.style] || BEADING_HANDBOOK['Peyote Stitch (Flat)'];
-  
+
+  const { paintedCount, uniqueShades } = useMemo(() => {
+    const painted = countPaintedBeads(state.gridData);
+    const shades = new Set<string>();
+    for (const c of state.gridData) {
+      if (!isEmptyBead(c)) shades.add(c);
+    }
+    return { paintedCount: painted, uniqueShades: shades.size };
+  }, [state.gridData]);
+
+  const totalCells = state.cols * state.rows;
+  const fillPct = totalCells > 0 ? Math.round((paintedCount / totalCells) * 100) : 0;
+  const estHours = paintedCount === 0 ? 0 : Math.max(0.1, parseFloat((paintedCount / 120).toFixed(1)));
+
   // Pick a dynamic tip based on selected material or style
   const getDynamicSuggestion = () => {
     if (state.style === 'Loom Weaving') {
       return `For Loom Weaving, warp ${state.cols + 1} parallel lines of thread (Columns + 1). Keep them gut-string tight!`;
     }
     if (state.style === 'Crochet Tube (6-around)') {
-      return `Crochet requires pre-stringing all beads. For ${state.cols}x${state.rows}, string all ${(state.cols * state.rows).toLocaleString()} beads onto your spool first!`;
+      return `Crochet requires pre-stringing all beads. For ${state.cols}×${state.rows}, string all ${totalCells.toLocaleString()} beads onto your spool first!`;
     }
     if (state.style === 'Tubular Crochet (Cobra Stitch)') {
       return `Cobra Tubular Stitch is optimized for Miyuki Delicas! Tension must be firm to align the diagonal spiral scales cleanly.`;
@@ -38,25 +52,13 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
     <aside className="flex flex-col gap-4 flex-1 h-full w-full">
       <div className="glass-panel p-4 flex-1 flex flex-col">
         <h3 className="text-xs uppercase tracking-wider text-slate-400 mb-3 font-semibold">Bead Editor</h3>
-        
-        <div className="mb-4">
-          <label className="block text-[13px] mb-1.5 text-slate-300">Active Stitch</label>
-          <select 
-            className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all"
-            value={state.stitchType}
-            onChange={(e) => setState(s => ({ ...s, stitchType: e.target.value as StitchType }))}
-          >
-            <option>Full Wrap</option>
-            <option>Half Stitch</option>
-            <option>Picot Edge</option>
-            <option>Zip-Up Seam</option>
-            <option>Continuous Spiral</option>
-          </select>
-        </div>
 
         <div className="mb-4">
-          <label className="block text-[13px] mb-1.5 text-slate-300">Bead Material</label>
-          <select 
+          <label htmlFor="sidebar-right-material" className="block text-[13px] mb-1.5 text-slate-300">
+            Bead Material
+          </label>
+          <select
+            id="sidebar-right-material"
             className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all cursor-pointer"
             value={state.material}
             onChange={(e) => {
@@ -132,26 +134,32 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
           )}
         </div>
 
-        <div className="mt-6 p-3 border border-dashed border-white/15 rounded-lg bg-black/10">
+        <div className="mt-2 p-3 border border-dashed border-white/15 rounded-lg bg-black/10 space-y-1.5">
           <h4 className="text-[13px] font-medium mb-2 text-teal-200">Pattern Stats</h4>
-          <div className="flex justify-between text-xs text-slate-300 mb-1">
+          <div className="flex justify-between text-xs text-slate-300">
+            <span>Active Style</span>
+            <span className="font-medium text-teal-200 truncate max-w-[140px]" title={state.style}>{state.style}</span>
+          </div>
+          <div className="flex justify-between text-xs text-slate-300">
             <span>Dimensions</span>
             <span className="font-medium text-white">{state.cols} × {state.rows}</span>
           </div>
-          <div className="flex justify-between text-xs text-slate-300 mb-1">
-            <span>Total Beads</span>
-            <span className="font-medium text-white">{(state.cols * state.rows).toLocaleString()}</span>
+          <div className="flex justify-between text-xs text-slate-300">
+            <span>Painted Beads</span>
+            <span className="font-medium text-white">
+              {paintedCount.toLocaleString()} / {totalCells.toLocaleString()} ({fillPct}%)
+            </span>
           </div>
-          <div className="flex justify-between text-xs text-slate-300 mb-1">
+          <div className="flex justify-between text-xs text-slate-300">
             <span>Estimated Time</span>
             <span className="font-medium text-white">
-              {Math.max(0.1, parseFloat(((state.cols * state.rows) / 120).toFixed(1)))} hrs
+              {estHours === 0 ? '0 hrs' : `${estHours} hrs`}
             </span>
           </div>
           <div className="flex justify-between text-xs text-slate-300">
             <span>Color Count</span>
             <span className="font-medium text-white">
-              {new Set(state.gridData.filter(color => color !== 'rgba(255,255,255,0.05)')).size} Shades
+              {uniqueShades} {uniqueShades === 1 ? 'Shade' : 'Shades'}
             </span>
           </div>
         </div>
@@ -166,7 +174,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({ state, setState }) =
         <p className="text-[13px] italic text-slate-200 leading-relaxed mb-3">
           "{suggestion}"
         </p>
-        <div className="text-[10px] text-slate-400 font-mono">
+        <div className="text-[11px] text-slate-400 font-mono">
           Needle Choice: <span className="text-teal-300">{activeHandbook.bestNeedle.split(' ')[0]}</span>
         </div>
       </div>

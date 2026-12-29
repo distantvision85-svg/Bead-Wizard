@@ -18,6 +18,7 @@ import {
 } from '../src/data/beadCatalog';
 import { stampTextOntoGrid, shiftGridWrap } from '../src/utils/pixelFont';
 import { getClosestColor } from '../src/imageProcessor';
+import { EMPTY_BEAD_COLOR, getContrastTextColor, isEmptyBead, countPaintedBeads } from '../src/utils/colorContrast';
 
 test('indexToSymbol generates unique colorblind-safe symbols beyond Z', () => {
   assert.equal(indexToSymbol(0), 'A');
@@ -208,4 +209,21 @@ test('getClosestColor maps exact palette entries across all quantization engines
   ]) {
     assert.equal(getClosestColor(239, 68, 68, palette, engine), '#ef4444');
   }
+});
+
+test('getContrastTextColor returns dark text on light beads and white text on dark beads', () => {
+  assert.equal(getContrastTextColor('#ffffff'), '#0f172a');
+  assert.equal(getContrastTextColor('#facc15'), '#0f172a');
+  assert.equal(getContrastTextColor('#fff'), '#0f172a');
+  assert.equal(getContrastTextColor('#030712'), '#ffffff');
+  assert.equal(getContrastTextColor('#1e3a8a'), '#ffffff');
+  assert.equal(getContrastTextColor('invalid'), '#ffffff');
+});
+
+test('countPaintedBeads excludes empty cells and counts painted beads accurately', () => {
+  assert.equal(isEmptyBead(EMPTY_BEAD_COLOR), true);
+  assert.equal(isEmptyBead(''), true);
+  assert.equal(isEmptyBead('#ef4444'), false);
+  const grid = [EMPTY_BEAD_COLOR, '#ef4444', '#ffffff', EMPTY_BEAD_COLOR, '#3b82f6'];
+  assert.equal(countPaintedBeads(grid), 3);
 });

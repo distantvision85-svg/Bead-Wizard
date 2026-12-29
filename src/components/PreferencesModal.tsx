@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AppState } from '../types';
 import { clearOfflineDb, getAllStash, listProjectsFromDb, saveProjectToDb, setStashEntry, SavedProjectRecord, StashEntry } from '../utils/offlineDb';
 import { getStitchLattice } from '../utils/wrappingEngine';
@@ -10,6 +10,8 @@ interface PreferencesModalProps {
   setState: React.Dispatch<React.SetStateAction<AppState>>;
   onClose: () => void;
   showToast: (message: string, type?: 'success' | 'info' | 'error') => void;
+  onRestoreState?: (restored: Partial<AppState>) => void;
+  onProjectsRestored?: () => void;
 }
 
 const AUTO_SAVE_OPTIONS: ReadonlyArray<'30s' | '1m' | '5m' | 'manual'> = ['30s', '1m', '5m', 'manual'];
@@ -27,19 +29,42 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   setState,
   onClose,
   showToast,
+  onRestoreState,
+  onProjectsRestored,
 }) => {
   const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) {
       setConfirmFactoryReset(false);
       return;
     }
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    closeBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
   if (!open) return null;
@@ -49,9 +74,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Global Artisan Preferences"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200"
     >
-      <div className="bg-[#031d20] border border-white/10 rounded-2xl w-full max-w-[550px] overflow-hidden shadow-2xl shrink-0">
+      <div ref={dialogRef} className="bg-[#031d20] border border-white/10 rounded-2xl w-full max-w-[550px] overflow-hidden shadow-2xl shrink-0">
         {/* Modal Header */}
         <div className="px-6 py-4 bg-teal-950/25 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -59,6 +85,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             <h2 className="text-base font-bold text-white tracking-tight">Global Artisan Preferences</h2>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close Preferences"
@@ -337,6 +364,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-checked={Boolean(state.highContrastMode)}
                 aria-label="Toggle High Contrast Mode"
                 onClick={() => setState((s) => ({ ...s, highContrastMode: !s.highContrastMode }))}
                 className={`w-10 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
@@ -382,6 +411,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={state.showArtisanTooltips !== false}
               aria-label="Toggle Artisan Guidelines"
               onClick={() => setState((s) => ({ ...s, showArtisanTooltips: s.showArtisanTooltips === false }))}
               className={`w-11 h-6 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
@@ -402,6 +433,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={Boolean(state.enableHaptics)}
               aria-label="Toggle Haptic Feedback"
               onClick={() => setState((s) => ({ ...s, enableHaptics: !s.enableHaptics }))}
               className={`w-10 h-5 rounded-full p-0.5 transition-all outline-none border cursor-pointer ${
@@ -427,7 +460,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   try {
                     const [projects, stash] = await Promise.all([listProjectsFromDb(), getAllStash()]);
                     const payload = {
-                      schemaVersion: '1.3.2',
+                      schemaVersion: '1.4.0',
                       exportedAt: new Date().toISOString(),
                       state,
                       projects,
@@ -499,7 +532,12 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                 .map(([skuId, entry]) => setStashEntry(entry, skuId))
                             );
                           }
-                          setState((s) => ({ ...s, ...importedState, cols, rows }));
+                          if (onRestoreState) {
+                            onRestoreState({ ...importedState, cols, rows });
+                          } else {
+                            setState((s) => ({ ...s, ...importedState, cols, rows }));
+                          }
+                          onProjectsRestored?.();
                           showToast('Successfully restored studio backup!', 'success');
                           onClose();
                         } catch {

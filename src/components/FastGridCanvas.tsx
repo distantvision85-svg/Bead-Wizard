@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { getContrastTextColor, isEmptyBead } from '../utils/colorContrast';
 
 interface FastGridCanvasProps {
   cols: number;
@@ -20,14 +21,6 @@ interface FastGridCanvasProps {
   onStartPaint: (index: number) => void;
   onDragPaint: (index: number) => void;
   onHoverCell: (cell: { r: number; c: number; color: string } | null) => void;
-}
-
-function getContrastColor(hex: string): string {
-  if (!hex.startsWith('#') || hex.length < 7) return '#ffffff';
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#0f172a' : '#ffffff';
 }
 
 /**
@@ -86,7 +79,7 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
       for (let c = 0; c < cols; c++) {
         const idx = r * cols + c;
         const color = gridData[idx];
-        const isEmpty = !color || color === 'rgba(255,255,255,0.05)';
+        const isEmpty = isEmptyBead(color);
 
         const offsetX = isHalfDropRow && r % 2 === 1 ? beadWidth * 0.5 : 0;
         const offsetY = isHalfDropCol && c % 2 === 1 ? beadHeight * 0.5 : 0;
@@ -111,7 +104,7 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
         if (!isEmpty && colorblindEnabled && beadWidth >= 14) {
           const sym = colorSymbols.get(color) || '';
           if (sym) {
-            ctx.fillStyle = getContrastColor(color);
+            ctx.fillStyle = getContrastTextColor(color);
             ctx.font = `bold ${Math.max(7, Math.min(11, Math.floor(beadWidth * 0.45)))}px monospace`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -189,7 +182,7 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
         const r = Math.floor(idx / cols);
         const c = idx % cols;
         const color = gridData[idx];
-        onHoverCell({ r: r + 1, c: c + 1, color: !color || color === 'rgba(255,255,255,0.05)' ? 'Empty' : color });
+        onHoverCell({ r: r + 1, c: c + 1, color: isEmptyBead(color) ? 'Empty' : color });
         if (brushMode !== 'pan') onDragPaint(idx);
       }}
       onPointerUp={(e) => {

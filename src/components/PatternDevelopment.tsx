@@ -148,7 +148,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
                 onClick={() => setSelectedPalette(pIdx)}
                 className={`bg-black/25 hover:bg-teal-950/20 border p-3.5 rounded-xl cursor-pointer transition-all flex flex-col gap-2.5 ${
                   selectedPalette === pIdx 
-                    ? 'border-teal-500 shadow-[0_0_10px_rgba(20, 184, 166, 0.1)]' 
+                    ? 'border-teal-500 shadow-[0_0_10px_rgba(20,184,166,0.1)]' 
                     : 'border-white/5 hover:border-white/10'
                 }`}
               >
@@ -216,7 +216,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
 
             <button
               onClick={applyMotifPattern}
-              className="w-full py-2.5 bg-teal-500 hover:bg-teal-400 text-[#031d20] text-xs font-black tracking-widest uppercase rounded-xl transition-all shadow-[0_4px_10px_rgba(20, 184, 166, 0.25)] flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 bg-teal-500 hover:bg-teal-400 text-[#031d20] text-xs font-black tracking-widest uppercase rounded-xl transition-all shadow-[0_4px_10px_rgba(20,184,166,0.25)] flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Sparkles size={13} />
               <span>Overprint Motif Seed Pattern</span>
@@ -242,7 +242,7 @@ export const PatternDevelopment: React.FC<PatternDevelopmentProps> = ({
 
             <button
               onClick={onNavigateToEditor}
-              className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-250 hover:text-white rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 hover:text-white rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>Back to Stitch Editor</span>
               <ArrowRight size={13} />

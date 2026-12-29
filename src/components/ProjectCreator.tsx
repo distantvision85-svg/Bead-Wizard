@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BeadMaterial, BeadingStyle, BEAD_SPECS, SimulationGeometryMode } from '../types';
 import { checkMaterialCompatibility } from '../beadHandbook';
 import {
@@ -25,6 +25,8 @@ interface ProjectCreatorProps {
     closureInstructions?: string[];
   }) => void;
   dashboardTheme?: string;
+  activeColors?: [string, string];
+  hasUnsavedEdits?: boolean;
 }
 
 type TargetFormTab = 'lighter' | 'ring' | 'choker' | 'crochet' | 'bezel' | 'custom';
@@ -68,7 +70,13 @@ const ALL_STYLES: BeadingStyle[] = [
 
 const ALL_MATERIALS = Object.keys(BEAD_SPECS) as BeadMaterial[];
 
-export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
+export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate, activeColors = ['#f87171', '#ffffff'], hasUnsavedEdits = false }) => {
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  useEffect(() => {
+    if (!confirmOverwrite) return;
+    const t = window.setTimeout(() => setConfirmOverwrite(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmOverwrite]);
   const [name, setName] = useState('Custom Wrapped Project');
   const [formTab, setFormTab] = useState<TargetFormTab>('lighter');
   const [style, setStyle] = useState<BeadingStyle>('Tubular Peyote (Even-Count)');
@@ -324,18 +332,18 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
                 ))}
               </div>
               {lighterModel === 'custom' && (
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                   <div>
                     <label className="text-[10px] text-slate-400 block">Width W (mm)</label>
-                    <input type="number" value={lighterW} onChange={(e) => setLighterW(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                    <input type="number" value={lighterW} min={10} max={80} onChange={(e) => setLighterW(Math.max(10, Math.min(80, Number(e.target.value) || 10)))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
                   </div>
                   <div>
                     <label className="text-[10px] text-slate-400 block">Thickness T (mm)</label>
-                    <input type="number" value={lighterT} onChange={(e) => setLighterT(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                    <input type="number" value={lighterT} min={6} max={50} onChange={(e) => setLighterT(Math.max(6, Math.min(50, Number(e.target.value) || 6)))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
                   </div>
                   <div>
                     <label className="text-[10px] text-slate-400 block">Sleeve H (mm)</label>
-                    <input type="number" value={lighterH} onChange={(e) => setLighterH(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
+                    <input type="number" value={lighterH} min={15} max={150} onChange={(e) => setLighterH(Math.max(15, Math.min(150, Number(e.target.value) || 15)))} className="w-full bg-black/40 border border-white/15 rounded px-2 py-1 text-xs" />
                   </div>
                 </div>
               )}
@@ -343,7 +351,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
           )}
 
           {formTab === 'ring' && (
-            <div className="bg-black/25 border border-white/10 rounded-xl p-4 grid grid-cols-3 gap-3">
+            <div className="bg-black/25 border border-white/10 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="text-[10px] text-slate-400 uppercase block mb-1">Standard</label>
                 <select value={ringStd} onChange={(e) => { const v = e.target.value as 'US' | 'EU'; setRingStd(v); setRingSize(v === 'US' ? 7 : 54); }} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs">
@@ -379,7 +387,7 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {bandPreset === 'custom' && (
                   <div>
                     <label className="text-[10px] text-slate-400 block">Length (mm)</label>
@@ -434,18 +442,25 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
             <div className="bg-black/25 border border-white/10 rounded-xl p-4 grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] text-slate-400 uppercase block mb-1">Columns (Width)</label>
-                <input type="number" min={4} max={120} value={customCols} onChange={(e) => setCustomCols(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+                <input type="number" min={4} max={200} value={customCols} onChange={(e) => setCustomCols(Math.max(4, Math.min(200, Number(e.target.value) || 4)))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
               </div>
               <div>
                 <label className="text-[10px] text-slate-400 uppercase block mb-1">Rows (Height)</label>
-                <input type="number" min={4} max={240} value={customRows} onChange={(e) => setCustomRows(Number(e.target.value))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
+                <input type="number" min={4} max={200} value={customRows} onChange={(e) => setCustomRows(Math.max(4, Math.min(200, Number(e.target.value) || 4)))} className="w-full bg-black/40 border border-white/15 rounded-lg px-2 py-1.5 text-xs" />
               </div>
             </div>
           )}
 
           <div>
-            <label className="text-[11px] uppercase font-bold text-teal-300 block mb-1.5">Starter Seed Pattern</label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] uppercase font-bold text-teal-300 block">Starter Seed Pattern</label>
+              <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                <span>Uses palette:</span>
+                <span className="w-3.5 h-3.5 rounded border border-white/25 inline-block" style={{ backgroundColor: activeColors[0] }} title={`Primary: ${activeColors[0]}`} />
+                <span className="w-3.5 h-3.5 rounded border border-white/25 inline-block" style={{ backgroundColor: activeColors[1] }} title={`Secondary: ${activeColors[1]}`} />
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(['blank', 'stripes', 'checkers', 'center-diamond'] as const).map((sp) => (
                 <button
                   key={sp}
@@ -525,11 +540,27 @@ export const ProjectCreator: React.FC<ProjectCreatorProps> = ({ onCreate }) => {
           </div>
 
           <button
-            onClick={handleLaunch}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all"
+            type="button"
+            onClick={() => {
+              if (hasUnsavedEdits && !confirmOverwrite) {
+                setConfirmOverwrite(true);
+                return;
+              }
+              setConfirmOverwrite(false);
+              handleLaunch();
+            }}
+            className={`w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all ${
+              confirmOverwrite
+                ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                : 'bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-slate-950'
+            }`}
           >
             <Check size={16} />
-            Create Wrapped Pattern in Studio
+            {confirmOverwrite
+              ? 'Replace Current Canvas & Create?'
+              : formTab === 'custom'
+              ? 'Create Flat Pattern in Studio'
+              : 'Create Wrapped Pattern in Studio'}
           </button>
         </div>
       </div>

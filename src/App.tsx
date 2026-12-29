@@ -8,6 +8,7 @@ import { Menu, SlidersHorizontal, X, Settings, Check, LayoutGrid, PlusCircle, Pe
 import { processImageToGrid } from './imageProcessor';
 import { OFFLINE_SAMPLE_IMAGE } from './utils/sampleImage';
 import { loadBeadCatalog } from './data/beadCatalog';
+import { countPaintedBeads } from './utils/colorContrast';
 import { idbGet, idbSet, listProjectsFromDb, saveProjectToDb, deleteProjectFromDb, SavedProjectRecord } from './utils/offlineDb';
 
 // Core eagerly loaded modules + route-level lazy screens for fast initial load
@@ -30,6 +31,7 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(false);
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
   const [printModeActive, setPrintModeActive] = useState(false);
+  const [activeLibraryPatternId, setActiveLibraryPatternId] = useState<string | undefined>(undefined);
   
   // Global Toast Notification System
   const [toast, setToast] = useState<{message: string, type: 'success' | 'info' | 'error'} | null>(null);
@@ -395,7 +397,7 @@ export default function App() {
 
   return (
     <div 
-      className="flex flex-col h-screen w-full max-w-none p-2 lg:p-3 overflow-hidden relative transition-all duration-500 ease-in-out select-none"
+      className="flex flex-col h-dvh w-full max-w-none p-2 lg:p-3 safe-top overflow-hidden relative transition-all duration-500 ease-in-out select-none"
       style={{
         background: state.themePreference 
           ? `linear-gradient(135deg, ${state.themePreference} 0%, #030114 100%)` 
@@ -409,7 +411,7 @@ export default function App() {
             initial={{ opacity: 0, y: -20, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            className={`fixed top-4 left-1/2 -translate-x-1/2 z-[999] px-4 py-2.5 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.4)] flex items-center gap-2 border font-bold text-sm tracking-wide ${
+            className={`print:hidden fixed top-4 left-1/2 -translate-x-1/2 z-[999] px-4 py-2.5 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.4)] flex items-center gap-2 border font-bold text-sm tracking-wide ${
               toast.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200' :
               toast.type === 'error' ? 'bg-red-950/90 border-red-500/50 text-red-200' :
               'bg-slate-900/90 border-slate-600/50 text-slate-200'
@@ -421,7 +423,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <header className="h-[64px] flex items-center justify-between px-3 sm:px-6 mb-3 shrink-0 glass-panel border border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.1)] relative z-[110]">
+      <header className="print:hidden h-[64px] flex items-center justify-between px-3 sm:px-6 mb-3 shrink-0 glass-panel border border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.1)] relative z-[110]">
         <div className="flex items-center gap-2 sm:gap-3">
           {currScreen === 'editor' && (
             <button 
@@ -431,18 +433,22 @@ export default function App() {
                 setLeftOpen(target);
                 if (target && window.innerWidth < 1024) setRightOpen(false);
               }}
+              type="button"
+              aria-label="Toggle Left Menu"
               title="Toggle Left Menu"
             >
               {leftOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           )}
-          <div 
+          <button
+            type="button"
             onClick={() => setCurrScreen('dashboard')}
-            className="flex items-center gap-2 sm:gap-3 font-bold text-lg sm:text-xl tracking-tight text-white ml-2 animate-pulse-subtle cursor-pointer hover:opacity-85"
+            aria-label="Bead Wizard Dashboard"
+            className="flex items-center gap-2 sm:gap-3 font-bold text-lg sm:text-xl tracking-tight text-white ml-2 animate-pulse-subtle cursor-pointer hover:opacity-85 bg-transparent border-0 p-1 rounded-lg"
           >
             <div className="w-5 h-5 sm:w-6 sm:h-6 bg-teal-400 rounded-full shadow-[0_0_15px_rgba(20,184,166,1)] shrink-0" />
             <span className="hidden sm:inline">Bead Wizard</span>
-          </div>
+          </button>
         </div>
 
         {/* Global Desktop Navigation Links */}
@@ -475,16 +481,7 @@ export default function App() {
           })}
         </div>
 
-        {/* Mobile Navigation back to Dashboard button */}
-        {currScreen !== 'dashboard' && (
-          <button
-            onClick={() => setCurrScreen('dashboard')}
-            className="lg:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 border border-teal-500/20 text-[10px] font-black tracking-widest uppercase cursor-pointer"
-          >
-            <LayoutGrid size={11} />
-            <span>DASHBOARD</span>
-          </button>
-        )}
+
         
         <div className="flex items-center gap-1.5 sm:gap-2">
           {currScreen === 'editor' && (
@@ -510,6 +507,8 @@ export default function App() {
               <button 
                 onClick={() => setCurrScreen('make')}
                 className="flex px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/30 cursor-pointer items-center gap-1.5"
+                type="button"
+                aria-label="Open Hands-Free Bench Make Mode"
                 title="Open Hands-Free Bench Make Mode"
               >
                 <Headphones size={14} />
@@ -530,6 +529,8 @@ export default function App() {
           <button 
             onClick={() => setSettingsPageOpen(true)}
             className="sm:hidden p-1.5 text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer"
+            type="button"
+            aria-label="Open Global Preferences"
             title="Global Preferences"
           >
             <Settings size={20} />
@@ -542,6 +543,8 @@ export default function App() {
                 setRightOpen(target);
                 if (target && window.innerWidth < 1024) setLeftOpen(false);
               }}
+              type="button"
+              aria-label="Toggle Bead Editor Tools"
               title="Toggle Bead Editor Tools"
             >
               {rightOpen ? <X size={20} /> : <SlidersHorizontal size={20} />}
@@ -550,7 +553,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 flex gap-3 min-h-0 relative overflow-hidden">
+      <main className="print:hidden flex-1 flex gap-3 min-h-0 relative overflow-hidden">
         <AnimatePresence mode="popLayout" initial={false}>
         {currScreen === 'editor' ? (
           <motion.div 
@@ -579,6 +582,8 @@ export default function App() {
                   </div>
                   <button 
                     className="p-2 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-md transition-colors cursor-pointer"
+                    type="button"
+                    aria-label="Close Left Menu"
                     onClick={() => setLeftOpen(false)}
                   >
                     <X size={20} />
@@ -595,7 +600,8 @@ export default function App() {
               redoStackLength={redoStack.length} 
               handleUndo={handleUndo} 
               handleRedo={handleRedo} 
-              pushToUndo={pushToUndo} 
+              pushToUndo={pushToUndo}
+              isModalOpen={settingsPageOpen || printModeActive}
             />
 
             {/* Right Side Panel - Collapsible / Inline on Desktop */}
@@ -608,6 +614,8 @@ export default function App() {
                   </div>
                   <button 
                     className="p-2 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-md transition-colors cursor-pointer"
+                    type="button"
+                    aria-label="Close Right Tools Panel"
                     onClick={() => setRightOpen(false)}
                   >
                     <X size={20} />
@@ -640,7 +648,9 @@ export default function App() {
             )}
             <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-teal-300">Loading module...</div>}>
             {currScreen === 'create' && (
-              <ProjectCreator 
+              <ProjectCreator
+                activeColors={[state.activeColor, state.palette[1] || '#ffffff']}
+                hasUnsavedEdits={!state.sourceImage && countPaintedBeads(state.gridData) > 0}
                 onCreate={(config) => {
                   let initialData = Array(config.cols * config.rows).fill('rgba(255,255,255,0.05)');
                   const cCount = config.cols;
@@ -702,9 +712,12 @@ export default function App() {
               />
             )}
             {currScreen === 'library' && (
-              <PatternLibrary 
+              <PatternLibrary
+                activeStatusId={activeLibraryPatternId}
+                hasUnsavedEdits={!state.sourceImage && countPaintedBeads(state.gridData) > 0}
                 onLoadPattern={(pat) => {
                   const generatedGrid = pat.generateGrid(pat.cols, pat.rows, state.palette);
+                  setActiveLibraryPatternId(pat.id);
                   setState(s => ({
                     ...s,
                     style: pat.style,
@@ -729,6 +742,7 @@ export default function App() {
               <HandbookView
                 activePalette={state.palette}
                 onAddColorToPalette={(hex, label) => {
+                  skipImageReprocessOnceRef.current = true;
                   setState((s) => ({
                     ...s,
                     activeColor: hex,
@@ -756,6 +770,13 @@ export default function App() {
         setState={setState}
         onClose={() => setSettingsPageOpen(false)}
         showToast={showToast}
+        onRestoreState={(restored) => {
+          skipImageReprocessOnceRef.current = true;
+          setState((s) => ({ ...s, ...restored }));
+        }}
+        onProjectsRestored={() => {
+          void listProjectsFromDb().then(setSavedProjects);
+        }}
       />
 
       {/* Print & Export Overlay */}

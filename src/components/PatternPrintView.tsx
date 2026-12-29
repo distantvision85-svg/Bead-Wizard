@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BEAD_SPECS } from '../types';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
 import { exportPatternToSvg, generateCraftWordChart } from '../utils/wrappingEngine';
@@ -6,6 +6,11 @@ import { Download, FileJson, Image as ImageIcon, Printer, X } from 'lucide-react
 
 export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }> = ({ state, onClose }) => {
   const [catalog, setCatalog] = useState<CatalogBead[]>([]);
+  const doneBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    doneBtnRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     loadBeadCatalog().then(setCatalog);
@@ -135,6 +140,8 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
               <Printer size={14} /> Print / Save PDF
             </button>
             <button
+              ref={doneBtnRef}
+              type="button"
               onClick={onClose}
               className="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-black rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1"
             >
@@ -161,7 +168,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
           <h2 className="text-sm font-bold border-b border-gray-300 pb-1 mb-3 uppercase tracking-wider">
             Visual Pattern Chart ({state.cols} × {state.rows})
           </h2>
-          <div className="border border-gray-300 rounded-lg p-3 bg-slate-950 flex justify-center">
+          <div className="border border-gray-300 rounded-lg p-3 bg-slate-950 print:bg-white print:border-gray-400 flex justify-center">
             <img
               src={patternSvgDataUrl}
               alt={`${state.style} bead pattern chart (${state.cols} by ${state.rows})`}
@@ -176,7 +183,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
           <h2 className="text-sm font-bold border-b border-gray-300 pb-1 mb-3 uppercase tracking-wider">
             Bill of Materials (Matched Catalog SKUs + 10% Spare)
           </h2>
-          <table className="w-full text-left text-xs border-collapse font-mono">
+          <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs border-collapse font-mono">
             <thead>
               <tr className="border-b border-gray-300 text-gray-600">
                 <th className="py-1.5 pr-2">Sym</th>
@@ -207,7 +214,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
         )}
 

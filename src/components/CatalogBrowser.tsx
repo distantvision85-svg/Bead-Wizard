@@ -88,6 +88,24 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
     }
   };
 
+  const adjustStashGrams = async (bead: CatalogBead, deltaGrams: number) => {
+    const existing = stash[bead.id];
+    if (!existing) return;
+    const nextGrams = parseFloat((existing.grams + deltaGrams).toFixed(1));
+    if (nextGrams <= 0) {
+      await setStashEntry(null, bead.id);
+      setStash((prev) => {
+        const next = { ...prev };
+        delete next[bead.id];
+        return next;
+      });
+      return;
+    }
+    const entry: StashEntry = { ...existing, grams: Math.min(500, nextGrams), updatedAt: Date.now() };
+    await setStashEntry(entry, bead.id);
+    setStash((prev) => ({ ...prev, [bead.id]: entry }));
+  };
+
   const meta = getCatalogMeta();
 
   return (
@@ -182,7 +200,34 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
           <div className="text-xs text-slate-400">
             Showing {Math.min(pageLimit, filtered.length).toLocaleString()} of {filtered.length.toLocaleString()} matching SKUs
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[62vh] overflow-y-auto pr-1">
+          {filtered.length === 0 ? (
+            <div className="bg-[#0b1c1e]/70 border border-dashed border-white/15 rounded-2xl p-10 text-center space-y-2">
+              <Package size={28} className="mx-auto text-slate-500" />
+              <p className="text-sm font-semibold text-slate-300">
+                {stashOnly && Object.keys(stash).length === 0
+                  ? 'Your bead stash is empty.'
+                  : 'No matching bead SKUs found.'}
+              </p>
+              <p className="text-xs text-slate-400">
+                {stashOnly && Object.keys(stash).length === 0
+                  ? 'Tap the package icon on any bead card to track owned grams in your offline stash.'
+                  : 'Try clearing your search or switching brand/finish filters.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setBrandFilter('All');
+                  setFinishFilter('All');
+                  setStashOnly(false);
+                }}
+                className="mt-2 px-3 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/35 border border-teal-400/40 text-teal-200 text-xs font-bold cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {filtered.slice(0, pageLimit).map((bead) => {
               const inPalette = activePalette.some((p) => p.toLowerCase() === bead.hex.toLowerCase());
               const inStash = Boolean(stash[bead.id]);
@@ -249,22 +294,43 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                       {inPalette ? <Check size={13} /> : <Plus size={13} />}
                       {inPalette ? 'In Palette' : 'Add to Palette'}
                     </button>
-                    <button
-                      onClick={() => void toggleStash(bead)}
-                      className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                        inStash
-                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                          : 'bg-black/30 border-white/10 text-slate-300 hover:bg-white/10'
-                      }`}
-                      title="Toggle Owned Stash"
-                    >
-                      <Package size={13} />
-                    </button>
+                    {inStash ? (
+                      <div className="flex items-center gap-1 bg-emerald-500/15 border border-emerald-400/40 rounded-lg px-1 py-0.5 text-[11px] font-mono text-emerald-200">
+                        <button
+                          type="button"
+                          onClick={() => void adjustStashGrams(bead, -7.2)}
+                          aria-label={`Decrease ${bead.code} stash grams`}
+                          className="px-1.5 py-0.5 hover:bg-emerald-500/25 rounded cursor-pointer font-bold"
+                        >
+                          −
+                        </button>
+                        <span className="px-0.5">{stash[bead.id].grams.toFixed(1)}g</span>
+                        <button
+                          type="button"
+                          onClick={() => void adjustStashGrams(bead, 7.2)}
+                          aria-label={`Increase ${bead.code} stash grams`}
+                          className="px-1.5 py-0.5 hover:bg-emerald-500/25 rounded cursor-pointer font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void toggleStash(bead)}
+                        aria-label={`Add ${bead.code} to owned stash`}
+                        className="py-1.5 px-2.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors bg-black/30 border-white/10 text-slate-300 hover:bg-white/10"
+                        title="Add 1 Tube (7.2g) to Owned Stash"
+                      >
+                        <Package size={13} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
+          )}
           {filtered.length > pageLimit && (
             <button
               onClick={() => setPageLimit((n) => n + 80)}

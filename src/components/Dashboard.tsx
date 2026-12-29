@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState } from '../types';
 import { SavedProjectRecord } from '../utils/offlineDb';
 import {
@@ -41,6 +41,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [newProjectName, setNewProjectName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const t = window.setTimeout(() => setConfirmDeleteId(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmDeleteId]);
+
   const handleQuickSave = () => {
     if (!onSaveProjectSnapshot) return;
     const fallbackName = `${state.targetFormLabel || state.style.split(' ')[0]} (${state.cols}×${state.rows})`;
@@ -55,7 +61,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-widest bg-teal-500/20 text-teal-300 border border-teal-500/20 uppercase">
-              Offline Studio v1.3.2
+              Offline Studio v1.4.0
             </span>
             <span className="text-[11px] font-mono text-slate-400">• 4,597 Bead SKUs Cached</span>
           </div>
@@ -156,16 +162,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <Copy size={12} />
                     </button>
                     {confirmDeleteId === proj.id ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onDeleteSavedProject?.(proj.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="px-2 py-1 rounded bg-red-600/80 hover:bg-red-500 text-white text-[10px] font-bold cursor-pointer"
-                      >
-                        Confirm?
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteSavedProject?.(proj.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="px-2 py-1 rounded bg-red-600/85 hover:bg-red-500 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-slate-200 text-[10px] font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
