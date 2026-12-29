@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to **Bead-Wizard** are documented in this file.
+
+## [1.5.1] - 2026-12-28
+### Fixed
+- **PWA Update Activation**: Wired `updateSW(true)` from `src/main.tsx` into an interactive **Reload to Update** banner so waiting Service Workers activate immediately.
+- **Scoped Factory Reset**: Limited `localStorage` reset in Preferences to Bead-Wizard keys so sibling apps on the same origin are unaffected.
+- **Resize Data Preservation**: Centralized `resizeGridPreservingBeads` in `src/utils/patternTools.ts` and wired it into `App.tsx` and `PreferencesModal` to prevent accidental canvas wipes when adjusting spacing bounds or grid dimensions.
+- **Dimension Bounds & Lattice Math**: Unified `MIN_GRID_DIM = 4` / `MAX_GRID_DIM = 200` across `ProjectCreator` and `SidebarLeft`, and fixed swapped width/height physical millimeter calculations in `ProjectCreator` via `getStitchLattice`.
+- **Undo/Redo Reliability**: Upgraded undo/redo snapshots to store `{ cols, rows, gridData }` (making resizes undoable) and guarded global `Ctrl+Z` / `Ctrl+Y` shortcuts when modals are open.
+
+### Changed
+- Injected `__APP_VERSION__` from `package.json` into the Dashboard version badge and backup `schemaVersion`.
+- Updated PWA `theme-color` and `icon.svg` to `#023c40`, removed duplicate manifest tag from `index.html`, and added `192x192`, `512x512`, and `apple-touch-icon` PNG icons.
+- Centralized `EMPTY_BEAD_COLOR` across all 12 source files, removed unused `AppState` fields, and added unmount cleanup for remaining timers.
+
+## [1.5.0] - 2026-12-28
+- Added shape drawing tools (Line, Rectangle, Ellipse), marquee selection with copy/paste/rotate/flip, multi-panel loom chart splitting, finish badges, freeform mode, and color highlighting.
+
+## [1.4.0] - 2026-12-28
+- Full UI/UX overhaul across 22 files: inline 2-click confirmations replacing native dialogs, touch-friendly Pointer Events, colorblind symbols, screen Wake Lock and hands-free bench Make Mode, and CIEDE2000 catalog quantization.
