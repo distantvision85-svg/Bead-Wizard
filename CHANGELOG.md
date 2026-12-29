@@ -2,6 +2,19 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [2.0.0] - 2026-12-29
+### Added
+- **True Offline Client-Side PDF Export (`src/utils/pdfExporter.ts`)**: Replaced the dead Android WebView `window.print()` path with a native `jsPDF` multi-page pattern exporter (embedded high-DPI bead chart, SKU Bill of Materials table, and RLE Word Chart) routed through Android's Share/Save sheet and Web downloads.
+- **Real Color-Vision Simulation & Conflict Warnings (`src/utils/colorVision.ts`)**: Implemented Machado/Viénot linear-RGB simulation matrices for Protanopia, Deuteranopia, and Tritanopia across both DOM and FastGrid canvases, plus automatic low-contrast palette pair warnings inside Preferences.
+- **Direct `.beadwizard.json` Pattern Import (`src/utils/patternImport.ts`)**: Added validated one-tap **Import Pattern** support directly on the Dashboard.
+- **Inline One-Thumb Palette Strip (`src/components/CanvasArea.tsx`)**: Docked a horizontally scrollable active color swatch bar beneath the 2D canvas so phone users can switch bead colors without opening the Right Drawer.
+- **One-Handed Swipe in Bench Make Mode (`src/components/MakeMode.tsx`)**: Added horizontal swipe gestures on the active bead run card to step forward/backward one-handed.
+
+### Changed
+- **Unified Mobile Shell (`src/App.tsx`, `src/components/MobileNavBar.tsx`)**: Matched `MobileNavBar` to the flush translucent top bar, added the active screen label in the mobile header, and fixed `safe-top` padding cascade.
+- **Action-First Dashboard & Palette-First Right Drawer (`src/components/Dashboard.tsx`, `src/components/SidebarRight.tsx`)**: Turned `Active Workspace` into a clickable Resume CTA with an above-the-fold quick-action bar, and moved the Live BOM & Palette panel to the top of the Right Drawer.
+- **Touch Target & Readability Floor (`src/components/CanvasArea.tsx`, `src/components/SidebarLeft.tsx`, `src/components/PreferencesModal.tsx`)**: Increased primary drawing/undo button targets, raised `8px`/`9px` labels to `11px`, and expanded Preferences on phones to `82dvh` with responsive grids.
+
 ## [1.6.4] - 2026-12-29
 ### Added
 - **In-App Update Checker in Preferences**: Added an **App Updates** section inside Preferences showing the installed version and runtime (`Android APK` / `Web PWA`), with a **Check for Updates** button that queries GitHub Releases (gracefully handling offline mode) and surfaces a one-tap **Download Android APK** link when a newer release is available.

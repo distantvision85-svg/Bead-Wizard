@@ -1,3 +1,5 @@
+import { simulateColorVision, detectColorVisionConflicts } from '../src/utils/colorVision';
+import { parseBeadWizardPatternJson } from '../src/utils/patternImport';
 import { isNewerVersion } from '../src/utils/updateChecker';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -367,4 +369,35 @@ test('isNewerVersion compares semantic versions accurately', () => {
   assert.equal(isNewerVersion('1.6.4', '1.6.4'), false);
   assert.equal(isNewerVersion('1.6.2', '1.6.4'), false);
   assert.equal(isNewerVersion('1.10.0', '1.9.5'), true);
+});
+
+test('colorVision simulates protanopia/deuteranopia/tritanopia and flags low-contrast red/green pairs', () => {
+  assert.equal(simulateColorVision('#ef4444', 'none'), '#ef4444');
+  const simRed = simulateColorVision('#dc2626', 'deuteranopia');
+  const simGreen = simulateColorVision('#16a34a', 'deuteranopia');
+  assert.notEqual(simRed, '#dc2626');
+  assert.notEqual(simGreen, '#16a34a');
+
+  const conflicts = detectColorVisionConflicts(['#b91c1c', '#15803d', '#ffffff'], 'deuteranopia', 80);
+  assert.ok(conflicts.length >= 1, 'Expected red/green conflict under deuteranopia');
+});
+
+test('parseBeadWizardPatternJson validates dimensions and extracts palette safely', () => {
+  const validJson = JSON.stringify({
+    cols: 4,
+    rows: 4,
+    style: 'Peyote Stitch (Flat)',
+    material: 'Miyuki Delica 11/0',
+    gridData: Array(16).fill('#3b82f6'),
+  });
+  const ok = parseBeadWizardPatternJson(validJson);
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.patch.cols, 4);
+    assert.equal(ok.patch.rows, 4);
+    assert.ok(ok.patch.palette.includes('#3b82f6'));
+  }
+
+  const bad = parseBeadWizardPatternJson(JSON.stringify({ cols: 4, rows: 4, gridData: ['#fff'] }));
+  assert.equal(bad.ok, false);
 });

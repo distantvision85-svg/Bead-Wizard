@@ -1,4 +1,5 @@
-import { saveOrShareFile } from '../utils/nativeBridge';
+import { saveOrShareFile, isNativeAndroid } from '../utils/nativeBridge';
+import { exportPatternToPdf } from '../utils/pdfExporter';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BEAD_SPECS } from '../types';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
@@ -15,6 +16,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
   // Sellable PDF Layout Customizer state
   const [showBuilder, setShowBuilder] = useState(true);
   const [paperSize, setPaperSize] = useState<'letter' | 'a4'>('letter');
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [svgBg, setSvgBg] = useState<'light' | 'dark' | 'transparent'>('light');
   const [includeHeader, setIncludeHeader] = useState(true);
   const [includeChart, setIncludeChart] = useState(true);
@@ -172,7 +174,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
       role="dialog"
       aria-modal="true"
       aria-label="Pattern Export and Print Sheet"
-      className="print-sheet-overlay fixed inset-0 z-[1000] bg-white overflow-auto text-black p-6 sm:p-8 font-sans"
+      className="print-sheet-overlay fixed inset-0 z-[1000] bg-white overflow-auto text-black px-4 pb-6 pt-4 sm:p-8 safe-top font-sans"
     >
       <style>{`@media print { @page { size: ${paperSize === 'a4' ? 'A4' : 'letter'}; margin: 12mm; } }`}</style>
       <div className="max-w-[880px] mx-auto print:w-full print:max-w-none">
@@ -209,11 +211,46 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
               <FileJson size={14} /> Project JSON
             </button>
             <button
-              onClick={() => window.print()}
-              className={`px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${(state.exportFormat || 'pdf') === 'pdf' ? 'ring-2 ring-offset-2 ring-blue-500' : ''}`}
+              type="button"
+              disabled={exportingPdf}
+              onClick={async () => {
+                setExportingPdf(true);
+                try {
+                  await exportPatternToPdf({
+                    state,
+                    paperSize,
+                    includeHeader,
+                    includeChart,
+                    includeBom,
+                    includeWordChart,
+                    showSymbols: showSymbolsOnChart,
+                    showCrosshairs,
+                    legend: legendWithSkus.map((r) => ({
+                      symbol: r.symbol,
+                      hex: r.color,
+                      count: r.count,
+                      gramsWithSpare: r.gramsWithSpare,
+                      skuCode: r.skuCode,
+                    })),
+                    wordChart,
+                  });
+                } finally {
+                  setExportingPdf(false);
+                }
+              }}
+              className={`px-3 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${(state.exportFormat || 'pdf') === 'pdf' ? 'ring-2 ring-offset-2 ring-blue-500' : ''}`}
             >
-              <Printer size={14} /> Print / Save PDF
+              <Download size={14} /> {exportingPdf ? 'Generating PDF…' : 'Save PDF'}
             </button>
+            {!isNativeAndroid() && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-900 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5"
+              >
+                <Printer size={14} /> Print
+              </button>
+            )}
             <button
               ref={doneBtnRef}
               type="button"

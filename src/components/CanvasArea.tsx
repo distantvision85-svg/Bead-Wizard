@@ -1,3 +1,4 @@
+import { simulateColorVision } from '../utils/colorVision';
 import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import React, { useRef, useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { AppState, SavedMotif } from '../types';
@@ -634,7 +635,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             <button
               onClick={handleUndo}
               disabled={undoStackLength === 0}
-              className={`p-1.5 rounded-md transition-all flex items-center gap-1 justify-center ${
+              className={`min-h-[34px] min-w-[34px] px-2 py-1.5 rounded-md transition-all flex items-center gap-1 justify-center ${
                 undoStackLength > 0
                   ? 'text-teal-200 hover:bg-white/10 hover:text-white cursor-pointer active:scale-95'
                   : 'text-slate-600 cursor-not-allowed opacity-35'
@@ -650,7 +651,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             <button
               onClick={handleRedo}
               disabled={redoStackLength === 0}
-              className={`p-1.5 rounded-md transition-all flex items-center gap-1 justify-center ${
+              className={`min-h-[34px] min-w-[34px] px-2 py-1.5 rounded-md transition-all flex items-center gap-1 justify-center ${
                 redoStackLength > 0
                   ? 'text-teal-200 hover:bg-white/10 hover:text-white cursor-pointer active:scale-95'
                   : 'text-slate-600 cursor-not-allowed opacity-35'
@@ -683,7 +684,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             
             <button
               onClick={() => setBrushMode('pan')}
-              className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+              className={`min-h-[34px] min-w-[34px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 font-bold text-[11px] cursor-pointer ${
                 brushMode === 'pan'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
                   : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -695,7 +696,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </button>
             <button
               onClick={() => setBrushMode('draw')}
-              className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+              className={`min-h-[34px] min-w-[34px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 font-bold text-[11px] cursor-pointer ${
                 brushMode === 'draw'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
                   : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -707,7 +708,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </button>
             <button
               onClick={() => setBrushMode('erase')}
-              className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+              className={`min-h-[34px] min-w-[34px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 font-bold text-[11px] cursor-pointer ${
                 brushMode === 'erase'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
                   : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -719,7 +720,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </button>
             <button
               onClick={() => setBrushMode('bucket')}
-              className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+              className={`min-h-[34px] min-w-[34px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 font-bold text-[11px] cursor-pointer ${
                 brushMode === 'bucket'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
                   : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -731,7 +732,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </button>
             <button
               onClick={() => setBrushMode('replace')}
-              className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+              className={`min-h-[34px] min-w-[34px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 font-bold text-[11px] cursor-pointer ${
                 brushMode === 'replace'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
                   : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -743,7 +744,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
             </button>
             <button
               onClick={() => setBrushMode('pipette')}
-              className={`p-1.5 px-2.5 rounded-md transition-all flex items-center gap-1 font-bold text-[10px] cursor-pointer ${
+              className={`min-h-[34px] min-w-[34px] px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 font-bold text-[11px] cursor-pointer ${
                 brushMode === 'pipette'
                   ? 'bg-teal-500/20 text-teal-200 border border-teal-500/20 font-extrabold shadow-sm'
                   : 'text-slate-400 hover:bg-white/5 hover:text-white'
@@ -820,7 +821,35 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
         </div>
 
         {/* Viewport Zoom & HUD controls (2D mode only) */}
-        {viewMode !== '3d' && (
+              {/* Inline One-Thumb Quick-Palette Swatch Strip (2D Mode) */}
+      {viewMode !== '3d' && (
+        <div className="mt-1.5 px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/10 flex items-center gap-2 overflow-x-auto hide-scrollbar shrink-0">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0">Palette</span>
+          <div className="flex items-center gap-1.5">
+            {state.palette.map((hex) => {
+              const active = state.activeColor.toLowerCase() === hex.toLowerCase();
+              const displayHex = simulateColorVision(hex, state.colorblindMode);
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => setState((prev) => ({ ...prev, activeColor: hex }))}
+                  aria-label={`Select bead color ${hex}`}
+                  title={hex}
+                  className={`w-7 h-7 rounded-full shrink-0 transition-transform cursor-pointer border-2 ${
+                    active
+                      ? 'border-white scale-110 shadow-[0_0_10px_rgba(45,212,191,0.7)]'
+                      : 'border-white/25 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: displayHex }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {viewMode !== '3d' && (
         <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0">
           <button
             onClick={() => setGridZoom(prev => Math.max(0.4, parseFloat((prev - 0.1).toFixed(1))))}
@@ -844,7 +873,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           <div className="w-[1px] h-3 bg-white/10" />
           <button
             onClick={() => setGridZoom(1.1)}
-            className="p-1 px-2 text-[9px] font-bold text-slate-400 hover:text-white hover:bg-white/5 rounded transition-all cursor-pointer flex items-center gap-1"
+            className="p-1 px-2 text-[11px] font-bold text-slate-400 hover:text-white hover:bg-white/5 rounded transition-all cursor-pointer flex items-center gap-1"
             title="Fit Screen Zoom preset"
           >
             <Maximize2 size={10} />
@@ -1065,7 +1094,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                       key={c}
                       style={{ width: `${beadWidth}px` }}
                       className={`text-center font-mono leading-none select-none ${
-                        (c + 1) % 5 === 0 || c === 0 ? 'text-[9px] text-teal-300 font-bold' : 'text-[8px] text-slate-500/70'
+                        (c + 1) % 5 === 0 || c === 0 ? 'text-[11px] text-teal-300 font-bold' : 'text-[10px] text-slate-500/70'
                       }`}
                     >
                       {(c + 1) % 5 === 0 || c === 0 ? c + 1 : '·'}
@@ -1085,7 +1114,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                         key={r}
                         style={{ height: `${beadHeight}px` }}
                         className={`flex items-center justify-end pr-1 font-mono leading-none select-none ${
-                          (r + 1) % 5 === 0 || r === 0 ? 'text-[9px] text-teal-300 font-bold' : 'text-[8px] text-slate-500/70'
+                          (r + 1) % 5 === 0 || r === 0 ? 'text-[11px] text-teal-300 font-bold' : 'text-[10px] text-slate-500/70'
                         }`}
                       >
                         {(r + 1) % 5 === 0 || r === 0 ? r + 1 : '·'}
@@ -1126,6 +1155,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 emptyFill={STAGE_THEMES[gridTheme].accent}
                 backgroundFill={gridTheme === 'ebony' ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.45)'}
                 colorblindEnabled={Boolean(state.colorblindMode && state.colorblindMode !== 'none')}
+                colorblindMode={state.colorblindMode || 'none'}
                 colorSymbols={colorSymbols}
                 brushMode={brushMode}
                 isPanning={isPanning}
@@ -1190,7 +1220,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                   ? state.freeformMode
                     ? 'transparent'
                     : STAGE_THEMES[gridTheme].accent
-                  : color;
+                  : simulateColorVision(color, state.colorblindMode);
 
                 const isTrackedRow = activeRowTracker === null || activeRowTracker === rowIndex;
                 const isDimmedByFind = Boolean(state.highlightedColor && !isEmpty && color !== state.highlightedColor);
@@ -1285,7 +1315,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                 onClick={handleSnapPaletteToSkus}
                 aria-label="Snap palette colors to nearest catalog bead SKUs"
                 title="Snap all palette colors to nearest real bead catalog SKUs"
-                className="px-1.5 py-1 bg-teal-500/15 hover:bg-teal-500/30 border border-teal-500/30 rounded-md text-[9px] font-bold text-teal-200 flex items-center gap-1 cursor-pointer transition-colors"
+                className="px-1.5 py-1 bg-teal-500/15 hover:bg-teal-500/30 border border-teal-500/30 rounded-md text-[11px] font-bold text-teal-200 flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <Sparkles size={10} />
                 <span className="hidden md:inline">SNAP SKUs</span>
@@ -1427,7 +1457,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                   <button
                     key={themeKey}
                     onClick={() => setGridTheme(themeKey)}
-                    className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-wide transition-all ${
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold tracking-wide transition-all ${
                       gridTheme === themeKey
                         ? 'bg-teal-600/40 text-teal-200 border border-teal-500/20'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
@@ -1493,7 +1523,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
 
               {activeRowTracker !== null && (
                 <div className="flex items-center gap-1 bg-black/30 px-1.5 py-0.5 rounded border border-teal-500/25" title="Per-row horizontal offset (for brick fringe / custom drops)">
-                  <span className="text-[9px] font-bold text-teal-300">Row Shift:</span>
+                  <span className="text-[11px] font-bold text-teal-300">Row Shift:</span>
                   {[-0.5, 0, 0.5, 1].map((shift) => {
                     const cur = state.rowOffsets?.[activeRowTracker] ?? 0;
                     return (
@@ -1508,7 +1538,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                             return { ...s, rowOffsets: nextOffsets };
                           })
                         }
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer ${
                           cur === shift ? 'bg-teal-600/40 text-teal-100' : 'text-slate-400 hover:text-white'
                         }`}
                       >

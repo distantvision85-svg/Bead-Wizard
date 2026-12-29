@@ -1,3 +1,4 @@
+import { detectColorVisionConflicts } from '../utils/colorVision';
 import { saveOrShareFile, isNativeAndroid } from '../utils/nativeBridge';
 import { checkForAppUpdate, GITHUB_RELEASES_PAGE, UpdateCheckResult } from '../utils/updateChecker';
 import { MIN_GRID_DIM, MAX_GRID_DIM } from '../types';
@@ -103,7 +104,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
       aria-modal="true"
       aria-label="Global Artisan Preferences"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
     >
       <div ref={dialogRef} className="bg-[#031d20] border border-white/10 rounded-2xl w-full max-w-[550px] overflow-hidden shadow-2xl shrink-0">
         {/* Modal Header */}
@@ -124,7 +125,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto hide-scrollbar">
+        <div className="p-4 sm:p-6 space-y-5 max-h-[82dvh] sm:max-h-[75vh] overflow-y-auto hide-scrollbar">
           {/* Measurement Unit Standard */}
           <div className="space-y-1.5">
             <label className="text-xs uppercase font-extrabold text-teal-300 tracking-wider block">
@@ -434,13 +435,13 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-1 p-1 bg-black/40 rounded-xl border border-white/5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-black/40 rounded-xl border border-white/5">
               {(['none', 'protanopia', 'deuteranopia', 'tritanopia'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => setState((s) => ({ ...s, colorblindMode: mode }))}
-                  className={`py-1.5 rounded-lg text-[10px] font-bold transition-all capitalize cursor-pointer ${
+                  className={`py-2 rounded-lg text-[11px] font-bold transition-all capitalize cursor-pointer ${
                     (state.colorblindMode || 'none') === mode
                       ? 'bg-cyan-600/25 text-cyan-200 border border-cyan-500/35 font-extrabold'
                       : 'text-slate-400 hover:text-slate-200'
@@ -450,9 +451,29 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-slate-400">
-              Selecting any colorblind mode prints high-contrast bead symbols (A, B, C…) directly inside painted beads.
+            <p className="text-[11px] text-slate-400">
+              Simulates real color-vision appearance on the 2D canvas, prints high-contrast bead symbols (A, B, C…), and flags low-contrast palette pairs.
             </p>
+            {(() => {
+              const conflicts = detectColorVisionConflicts(state.palette, state.colorblindMode);
+              if (conflicts.length === 0) return null;
+              return (
+                <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/35 space-y-1.5">
+                  <div className="text-[11px] font-bold text-amber-200">
+                    Low-Contrast Palette Pairs ({state.colorblindMode})
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {conflicts.map((c, idx) => (
+                      <span key={idx} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black/40 border border-amber-500/25 text-[11px] font-mono text-amber-100">
+                        <span className="w-3 h-3 rounded-full border border-white/30" style={{ backgroundColor: c.hexA }} />
+                        <span>≈</span>
+                        <span className="w-3 h-3 rounded-full border border-white/30" style={{ backgroundColor: c.hexB }} />
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Artisan Guidelines Overlay */}
@@ -515,8 +536,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             </div>
 
             <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-slate-300">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p className="text-xs text-slate-300">
                   {updateResult?.message || 'Check GitHub Releases for a newer version or Android APK.'}
                 </p>
                 <button

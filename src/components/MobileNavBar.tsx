@@ -48,13 +48,13 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({ currScreen, onNaviga
     <nav
       ref={navRef}
       aria-label="Mobile Navigation"
-      className="lg:hidden print:hidden mt-2 shrink-0 relative z-[105]"
+      className="lg:hidden print:hidden mt-1.5 shrink-0 relative z-[105]"
     >
       {moreOpen && (
         <div
           role="menu"
           aria-label="More Studio Screens"
-          className="absolute bottom-full right-0 mb-2 w-52 bg-[#041d20]/95 backdrop-blur-lg border border-white/15 rounded-2xl p-1.5 shadow-2xl space-y-1"
+          className="absolute bottom-full right-2 mb-2 w-52 bg-[#041d20]/95 backdrop-blur-lg border border-white/15 rounded-2xl p-1.5 shadow-2xl space-y-1"
         >
           {MORE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -83,7 +83,7 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({ currScreen, onNaviga
         </div>
       )}
 
-      <div className="glass-panel border border-white/10 px-1.5 pt-1 safe-bottom flex items-center justify-around gap-1">
+      <div className="bg-[#03171a]/92 backdrop-blur-md border-t border-white/10 px-2 pt-1.5 safe-bottom flex items-center justify-around gap-1 shadow-[0_-4px_20px_rgba(0,0,0,0.3)]">
         {PRIMARY_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = currScreen === item.id;

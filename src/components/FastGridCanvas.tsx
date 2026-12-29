@@ -1,3 +1,4 @@
+import { ColorVisionMode, simulateColorVision } from '../utils/colorVision';
 import React, { useEffect, useRef } from 'react';
 import { getContrastTextColor, isEmptyBead } from '../utils/colorContrast';
 import { normalizeSelectionRect, SelectionRect } from '../utils/patternTools';
@@ -31,6 +32,7 @@ interface FastGridCanvasProps {
   emptyFill: string;
   backgroundFill: string;
   colorblindEnabled: boolean;
+  colorblindMode?: ColorVisionMode;
   colorSymbols: Map<string, string>;
   brushMode: CanvasBrushMode;
   isPanning: boolean;
@@ -67,6 +69,7 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
   emptyFill,
   backgroundFill,
   colorblindEnabled,
+  colorblindMode = 'none',
   colorSymbols,
   brushMode,
   isPanning,
@@ -132,7 +135,8 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
         if (isPreview) alpha = 0.78;
         ctx.globalAlpha = alpha;
 
-        ctx.fillStyle = isEmpty ? emptyFill : color;
+        const displayColor = isEmpty ? emptyFill : simulateColorVision(color, colorblindMode);
+        ctx.fillStyle = displayColor;
         ctx.beginPath();
         if (isRound) {
           ctx.ellipse(x + beadWidth / 2, y + beadHeight / 2, beadWidth / 2, beadHeight / 2, 0, 0, Math.PI * 2);
@@ -198,6 +202,8 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
     emptyFill,
     backgroundFill,
     colorblindEnabled,
+    colorblindMode,
+  colorblindMode = 'none',
     colorSymbols,
     freeformMode,
     highlightedColor,

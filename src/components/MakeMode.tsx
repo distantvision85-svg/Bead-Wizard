@@ -35,6 +35,7 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
   const [catalog, setCatalog] = useState<CatalogBead[]>([]);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -400,7 +401,22 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
 
       {/* Main Active Step Card */}
       {activeRow ? (
-        <div className="bg-[#0b1c1e]/90 border border-white/15 rounded-2xl p-6 space-y-5 shadow-xl">
+        <div
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null) return;
+            const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+            const dx = endX - touchStartXRef.current;
+            touchStartXRef.current = null;
+            if (Math.abs(dx) >= 48) {
+              if (dx < 0) actionsRef.current.stepForward();
+              else actionsRef.current.stepBackward();
+            }
+          }}
+          className="bg-[#0b1c1e]/90 border border-white/15 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl touch-pan-y"
+        >
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
             <span className="text-sm font-mono font-bold text-teal-300">{activeRow.header}</span>
             <div className="flex items-center gap-1.5">

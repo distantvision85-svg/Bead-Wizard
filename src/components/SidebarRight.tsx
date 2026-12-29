@@ -189,6 +189,111 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({
 
   return (
     <aside className="flex flex-col gap-3 flex-1 h-full w-full overflow-y-auto pr-0.5">
+      <div className="glass-panel p-3.5 flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[11px] uppercase tracking-wider text-teal-300 font-bold">
+            BOM &amp; Stash ({bomRows.length})
+          </h3>
+          {state.highlightedColor && (
+            <button
+              type="button"
+              onClick={() => setState((s) => ({ ...s, highlightedColor: null }))}
+              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/30 flex items-center gap-1 cursor-pointer"
+            >
+              <X size={10} /> Clear Find
+            </button>
+          )}
+        </div>
+
+        {bomRows.length === 0 ? (
+          <p className="text-[11px] text-slate-400 italic">Paint beads to see SKU counts, Find spotlight, and stash shortfall.</p>
+        ) : (
+          <>
+            <div className="max-h-[210px] overflow-y-auto space-y-1.5 pr-0.5">
+              {bomRows.map((row) => {
+                const isFound = state.highlightedColor === row.hex;
+                return (
+                  <div
+                    key={row.hex}
+                    className={`flex items-center justify-between gap-1.5 p-1.5 rounded-md border text-[11px] transition-colors ${
+                      isFound
+                        ? 'bg-amber-500/20 border-amber-400/60'
+                        : 'bg-black/25 border-white/5 hover:border-white/15'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((s) => ({
+                          ...s,
+                          highlightedColor: s.highlightedColor === row.hex ? null : row.hex,
+                        }))
+                      }
+                      className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                      title={`Click to ${isFound ? 'stop highlighting' : 'find & spotlight'} ${row.skuCode} on canvas`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-sm border border-white/30 shrink-0"
+                        style={{ backgroundColor: row.hex }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono font-bold text-white truncate flex items-center gap-1">
+                          <span>{row.skuCode}</span>
+                          <Search size={10} className={isFound ? 'text-amber-300' : 'text-slate-500'} />
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {row.count} pcs · {row.gramsNeeded}g
+                        </div>
+                      </div>
+                    </button>
+                    <div className="shrink-0 text-right">
+                      {row.shortfallGrams <= 0 ? (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          In Stash
+                        </span>
+                      ) : row.ownedGrams > 0 ? (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/30">
+                          +{row.shortfallGrams}g
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-mono text-slate-400">
+                          0g owned
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-white/10">
+              <button
+                type="button"
+                onClick={handleCopyShoppingList}
+                className="py-1.5 px-2 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-200 text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                title="Copy shortfall SKUs to clipboard"
+              >
+                <ShoppingCart size={11} />
+                <span>Shop ({shortfallItems.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDeductFromStash}
+                className={`py-1.5 px-2 rounded border text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  deductConfirm
+                    ? 'bg-rose-600/40 border-rose-400 text-white'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                }`}
+                title="Subtract this pattern's grams from your saved Bead Stash"
+              >
+                {deductConfirm ? <Check size={11} /> : <PackageMinus size={11} />}
+                <span>{deductConfirm ? 'Confirm?' : 'Deduct Stash'}</span>
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
       <div className="glass-panel p-4 flex flex-col gap-3">
         <h3 className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Bead Material &amp; Transpose</h3>
 
@@ -306,111 +411,6 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({
       </div>
 
       {/* Interactive BOM: Find/Highlight Bead + Stash-vs-BOM Shortfall */}
-      <div className="glass-panel p-3.5 flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[11px] uppercase tracking-wider text-teal-300 font-bold">
-            BOM &amp; Stash ({bomRows.length})
-          </h3>
-          {state.highlightedColor && (
-            <button
-              type="button"
-              onClick={() => setState((s) => ({ ...s, highlightedColor: null }))}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/30 flex items-center gap-1 cursor-pointer"
-            >
-              <X size={10} /> Clear Find
-            </button>
-          )}
-        </div>
-
-        {bomRows.length === 0 ? (
-          <p className="text-[11px] text-slate-400 italic">Paint beads to see SKU counts, Find spotlight, and stash shortfall.</p>
-        ) : (
-          <>
-            <div className="max-h-[210px] overflow-y-auto space-y-1.5 pr-0.5">
-              {bomRows.map((row) => {
-                const isFound = state.highlightedColor === row.hex;
-                return (
-                  <div
-                    key={row.hex}
-                    className={`flex items-center justify-between gap-1.5 p-1.5 rounded-md border text-[11px] transition-colors ${
-                      isFound
-                        ? 'bg-amber-500/20 border-amber-400/60'
-                        : 'bg-black/25 border-white/5 hover:border-white/15'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setState((s) => ({
-                          ...s,
-                          highlightedColor: s.highlightedColor === row.hex ? null : row.hex,
-                        }))
-                      }
-                      className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
-                      title={`Click to ${isFound ? 'stop highlighting' : 'find & spotlight'} ${row.skuCode} on canvas`}
-                    >
-                      <span
-                        className="w-4 h-4 rounded-sm border border-white/30 shrink-0"
-                        style={{ backgroundColor: row.hex }}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="font-mono font-bold text-white truncate flex items-center gap-1">
-                          <span>{row.skuCode}</span>
-                          <Search size={10} className={isFound ? 'text-amber-300' : 'text-slate-500'} />
-                        </div>
-                        <div className="text-[10px] text-slate-400 truncate">
-                          {row.count} pcs · {row.gramsNeeded}g
-                        </div>
-                      </div>
-                    </button>
-                    <div className="shrink-0 text-right">
-                      {row.shortfallGrams <= 0 ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                          In Stash
-                        </span>
-                      ) : row.ownedGrams > 0 ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/30">
-                          +{row.shortfallGrams}g
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-mono text-slate-400">
-                          0g owned
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-white/10">
-              <button
-                type="button"
-                onClick={handleCopyShoppingList}
-                className="py-1.5 px-2 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-200 text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
-                title="Copy shortfall SKUs to clipboard"
-              >
-                <ShoppingCart size={11} />
-                <span>Shop ({shortfallItems.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDeductFromStash}
-                className={`py-1.5 px-2 rounded border text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                  deductConfirm
-                    ? 'bg-rose-600/40 border-rose-400 text-white'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
-                }`}
-                title="Subtract this pattern's grams from your saved Bead Stash"
-              >
-                {deductConfirm ? <Check size={11} /> : <PackageMinus size={11} />}
-                <span>{deductConfirm ? 'Confirm?' : 'Deduct Stash'}</span>
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-
       {state.showArtisanTooltips !== false && (
         <div className="glass-panel p-3.5 flex flex-col justify-center items-center text-center">
           <div className="text-[11px] text-slate-400 mb-1.5 uppercase tracking-wide font-semibold flex items-center gap-1">

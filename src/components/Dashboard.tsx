@@ -1,3 +1,4 @@
+import { ImportedPatternPatch, parseBeadWizardPatternJson } from '../utils/patternImport';
 import React, { useEffect, useState } from 'react';
 import { AppState } from '../types';
 import { SavedProjectRecord } from '../utils/offlineDb';
@@ -26,6 +27,7 @@ interface DashboardProps {
   onLoadSavedProject?: (record: SavedProjectRecord) => void;
   onDuplicateSavedProject?: (record: SavedProjectRecord) => void;
   onDeleteSavedProject?: (id: string) => void;
+  onImportPattern?: (patch: ImportedPatternPatch) => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -37,7 +39,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onLoadSavedProject,
   onDuplicateSavedProject,
   onDeleteSavedProject,
+  onImportPattern,
 }) => {
+  const [importError, setImportError] = useState<string | null>(null);
   const [newProjectName, setNewProjectName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -73,11 +77,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </p>
         </div>
 
-        {/* Active Project Status */}
-        <div className="bg-black/35 p-4 rounded-xl border border-white/10 space-y-1.5 shrink-0 min-w-[220px] text-xs font-mono">
-          <div className="text-[10px] text-teal-400 font-extrabold uppercase tracking-widest flex items-center gap-1.5 mb-1">
-            <Sparkles size={11} className="animate-pulse" />
-            <span>Active Workspace</span>
+        {/* Active Project Status (Clickable Resume CTA) */}
+        <button
+          type="button"
+          onClick={() => onNavigate('editor')}
+          className="text-left bg-black/35 hover:bg-black/50 p-4 rounded-xl border border-white/10 hover:border-teal-400/40 space-y-1.5 shrink-0 w-full md:w-auto md:min-w-[230px] text-xs font-mono transition-colors cursor-pointer"
+        >
+          <div className="text-[11px] text-teal-400 font-extrabold uppercase tracking-widest flex items-center justify-between gap-2 mb-1">
+            <span className="flex items-center gap-1.5">
+              <Sparkles size={11} className="animate-pulse" />
+              <span>Active Workspace</span>
+            </span>
+            <span className="text-[10px] text-teal-200 bg-teal-500/20 px-2 py-0.5 rounded-full">Resume →</span>
           </div>
           <div className="flex justify-between text-[11px] text-slate-400 gap-3">
             <span>Style:</span>
@@ -91,8 +102,71 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span>Grid:</span>
             <strong className="text-teal-300 font-bold">{state.cols} × {state.rows} ({(state.cols * state.rows).toLocaleString()})</strong>
           </div>
-        </div>
+        </button>
       </div>
+
+      {/* Quick Action Bar — Immediate One-Tap Access Above the Fold */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('editor')}
+          className="py-2.5 px-3 rounded-xl bg-teal-600/30 hover:bg-teal-600/45 border border-teal-500/40 text-teal-100 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <Grid size={14} />
+          <span>Continue Editing</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('create')}
+          className="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <FolderPlus size={14} className="text-teal-300" />
+          <span>New Project</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('make')}
+          className="py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/35 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <Headphones size={14} />
+          <span>Bench Make</span>
+        </button>
+        {onImportPattern && (
+          <button
+            type="button"
+            onClick={() => {
+              setImportError(null);
+              const input = document.createElement('input');
+              input.type = 'file';
+              input.accept = '.json,.beadwizard.json,application/json';
+              input.onchange = (e: Event) => {
+                const file = (e.target as HTMLInputElement | null)?.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                  const res = parseBeadWizardPatternJson(String(ev.target?.result || ''));
+                  if (res.ok) {
+                    onImportPattern(res.patch);
+                  } else {
+                    setImportError(res.error);
+                  }
+                };
+                reader.readAsText(file);
+              };
+              input.click();
+            }}
+            className="py-2.5 px-3 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/35 text-blue-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <FolderOpen size={14} />
+            <span>Import Pattern</span>
+          </button>
+        )}
+      </div>
+      {importError && (
+        <div className="px-3 py-2 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs font-medium">
+          Import failed: {importError}
+        </div>
+      )}
 
       {/* Saved Projects Multi-Project Shelf */}
       {onSaveProjectSnapshot && (

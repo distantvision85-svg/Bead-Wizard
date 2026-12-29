@@ -520,7 +520,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                   <Flame size={12} className="text-orange-400" />
                   Lighter Sleeve Presets
                 </span>
-                <span className="text-[9px] text-slate-400 italic">Fitted Forms</span>
+                <span className="text-[11px] text-slate-400 italic">Fitted Forms</span>
               </div>
               <select
                 className="w-full bg-[#042023]/90 border border-teal-500/20 p-2 rounded-md text-white text-xs outline-none focus:border-teal-400 cursor-pointer"
@@ -717,7 +717,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                         <button
                           type="button"
                           onClick={() => handleTubularTypeChange('inner')}
-                          className={`py-0.5 text-[9px] font-bold uppercase rounded cursor-pointer ${
+                          className={`py-0.5 text-[11px] font-bold uppercase rounded cursor-pointer ${
                             tubularTargetType === 'inner'
                               ? 'bg-teal-700/30 text-teal-200 border border-teal-500/20 font-extrabold'
                               : 'text-slate-400 hover:text-slate-200'
@@ -728,7 +728,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                         <button
                           type="button"
                           onClick={() => handleTubularTypeChange('outer')}
-                          className={`py-0.5 text-[9px] font-bold uppercase rounded cursor-pointer ${
+                          className={`py-0.5 text-[11px] font-bold uppercase rounded cursor-pointer ${
                             tubularTargetType === 'outer'
                               ? 'bg-teal-700/30 text-teal-200 border border-teal-500/20 font-extrabold'
                               : 'text-slate-400 hover:text-slate-200'
@@ -794,7 +794,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                             onChange={(e) => handleTubularDiameterChange(parseFloat(e.target.value) || 2)}
                             className="w-full bg-[#052326]/60 border border-white/15 p-1 px-1.5 rounded text-white text-xs outline-none text-center focus:border-teal-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-mono"
                           />
-                          <span className="absolute right-1 text-[9px] text-slate-500 font-mono pointer-events-none">mm</span>
+                          <span className="absolute right-1 text-[11px] text-slate-500 font-mono pointer-events-none">mm</span>
                         </div>
                       </div>
                     </div>
@@ -857,7 +857,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                             onChange={(e) => handleTubularLengthChange(parseFloat(e.target.value) || 5)}
                             className="w-full bg-[#052326]/60 border border-white/15 p-1 px-1.5 rounded text-white text-xs outline-none text-center focus:border-teal-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-mono"
                           />
-                          <span className="absolute right-1 text-[9px] text-slate-500 font-mono pointer-events-none">mm</span>
+                          <span className="absolute right-1 text-[11px] text-slate-500 font-mono pointer-events-none">mm</span>
                         </div>
                       </div>
                     </div>
@@ -921,7 +921,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                             onChange={(e) => handleFlatWidthChange(parseFloat(e.target.value) || 5)}
                             className="w-full bg-[#052326]/60 border border-white/15 p-1 px-1.5 rounded text-white text-xs outline-none text-center focus:border-teal-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-mono"
                           />
-                          <span className="absolute right-1 text-[9px] text-slate-500 font-mono pointer-events-none">mm</span>
+                          <span className="absolute right-1 text-[11px] text-slate-500 font-mono pointer-events-none">mm</span>
                         </div>
                       </div>
                     </div>
@@ -981,7 +981,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                             onChange={(e) => handleFlatLengthChange(parseFloat(e.target.value) || 5)}
                             className="w-full bg-[#052326]/60 border border-white/15 p-1 px-1.5 rounded text-white text-xs outline-none text-center focus:border-teal-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-mono"
                           />
-                          <span className="absolute right-1 text-[9px] text-slate-500 font-mono pointer-events-none">mm</span>
+                          <span className="absolute right-1 text-[11px] text-slate-500 font-mono pointer-events-none">mm</span>
                         </div>
                       </div>
                     </div>
@@ -1060,7 +1060,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       }`}
                     >
                       <span>{preset.label}</span>
-                      <span className="text-[8px] font-mono opacity-65">{preset.value.toFixed(1)} mm</span>
+                      <span className="text-[10px] font-mono opacity-65">{preset.value.toFixed(1)} mm</span>
                     </button>
                   ))}
                 </div>
@@ -1108,14 +1108,14 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     });
                   }}
                 />
-                <div className="flex justify-between items-center text-[9px] text-slate-500 font-mono mt-1">
+                <div className="flex justify-between items-center text-[11px] text-slate-500 font-mono mt-1">
                   <span>Tight (Min: {minSpacingBound.toFixed(1)}mm)</span>
                   <span>Loose (Max: {maxSpacingBound.toFixed(1)}mm)</span>
                 </div>
 
                 {/* Dynamic spacing physical indicator */}
                 <div className="flex flex-col gap-1.5 p-2 bg-black/25 rounded-lg border border-white/5 mt-2.5">
-                  <div className="flex justify-between items-center text-[9px] text-slate-400">
+                  <div className="flex justify-between items-center text-[11px] text-slate-400">
                     <span>Stitch Physics Indicator:</span>
                     <span className="font-semibold text-teal-300">
                       {state.spacing <= minSpacingBound + 0.1 ? 'High Tension (Lock-fit)' :
@@ -1131,7 +1131,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       {[0, 1, 2].map((i) => (
                         <div 
                           key={i} 
-                          className="w-4 h-4 rounded-full bg-gradient-to-br from-teal-400 via-teal-500 to-teal-700 border border-teal-300 shadow-[0_0_8px_rgba(20, 184, 166, 0.45)] shrink-0 flex items-center justify-center text-[8px] font-mono text-white select-none"
+                          className="w-4 h-4 rounded-full bg-gradient-to-br from-teal-400 via-teal-500 to-teal-700 border border-teal-300 shadow-[0_0_8px_rgba(20, 184, 166, 0.45)] shrink-0 flex items-center justify-center text-[10px] font-mono text-white select-none"
                         >
                           ●
                         </div>
@@ -1218,7 +1218,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       transform: `scale(${state.zoom}) translate(${state.panX}%, ${state.panY}%) rotate(${state.rotation}deg)`,
                     }}
                   />
-                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-black/60 rounded text-[9px] font-mono text-slate-300">
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-black/60 rounded text-[11px] font-mono text-slate-300">
                     Live Crop Preview
                   </span>
                 </div>
@@ -1288,7 +1288,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       <span className="text-[10px] text-teal-300 font-bold uppercase tracking-wider block">
                         Scaling Fit Modes
                       </span>
-                      <span className="text-[9px] text-slate-400 font-medium bg-black/30 px-1 py-0.5 rounded">
+                      <span className="text-[11px] text-slate-400 font-medium bg-black/30 px-1 py-0.5 rounded">
                         Bead Mapping
                       </span>
                     </div>
@@ -1321,7 +1321,7 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       <span className="text-[10px] text-teal-200 font-bold uppercase tracking-wider">
                         Dimension Harmonization
                       </span>
-                      <span className="text-[9px] text-teal-400 font-semibold font-mono">
+                      <span className="text-[11px] text-teal-400 font-semibold font-mono">
                         Grid Aspect Match
                       </span>
                     </div>

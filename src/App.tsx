@@ -1,3 +1,4 @@
+import { applyImportedPatternToState, ImportedPatternPatch } from './utils/patternImport';
 import { registerAndroidBackHandler } from './utils/nativeBridge';
 import { EMPTY_BEAD_COLOR } from './utils/colorContrast';
 import { resizeGridPreservingBeads } from './utils/patternTools';
@@ -455,7 +456,7 @@ export default function App() {
 
   return (
     <div 
-      className="flex flex-col h-dvh w-full max-w-none px-0 pb-2 pt-0 lg:p-3 safe-top overflow-hidden relative transition-all duration-500 ease-in-out select-none"
+      className="flex flex-col h-dvh w-full max-w-none px-0 pb-0 lg:p-3 safe-top overflow-hidden relative transition-all duration-500 ease-in-out select-none"
       style={{
         background: state.themePreference 
           ? `linear-gradient(135deg, ${state.themePreference} 0%, #030114 100%)` 
@@ -544,6 +545,16 @@ export default function App() {
               <span className="w-2 h-2 rounded-full bg-sky-400" />
             </span>
             <span className="truncate">Bead Wizard</span>
+            {currScreen !== 'dashboard' && (
+              <span className="lg:hidden text-[11px] font-semibold text-teal-300/90 border-l border-white/15 pl-2 truncate">
+                {currScreen === 'editor' ? 'Editor'
+                  : currScreen === 'create' ? 'New'
+                  : currScreen === 'develop' ? 'Motif Lab'
+                  : currScreen === 'library' ? 'Catalog'
+                  : currScreen === 'make' ? 'Make'
+                  : 'Handbook'}
+              </span>
+            )}
           </button>
         </div>
 
@@ -740,6 +751,13 @@ export default function App() {
                 onLoadSavedProject={handleLoadSavedProject}
                 onDuplicateSavedProject={handleDuplicateSavedProject}
                 onDeleteSavedProject={handleDeleteSavedProject}
+                onImportPattern={(patch: ImportedPatternPatch) => {
+                  skipImageReprocessOnceRef.current = true;
+                  pushToUndo(stateRef.current.gridData);
+                  setState((prev) => applyImportedPatternToState(prev, patch));
+                  setCurrScreen('editor');
+                  showToast(`Imported pattern (${patch.cols}×${patch.rows})`, 'success');
+                }}
               />
             )}
             <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-teal-300">Loading module...</div>}>
