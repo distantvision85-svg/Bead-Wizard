@@ -44,26 +44,32 @@ function main() {
         }
     }
     buildTypes {`;
-    gradle = gradle.replace(/buildTypes\s*\{/, signingBlock);
     gradle = gradle.replace(
-      /release\s*\{/,
-      'release {\n            signingConfig signingConfigs.release'
+      /buildTypes\s*\{\s*release\s*\{/,
+      `${signingBlock}\n        release {\n            signingConfig signingConfigs.release`
     );
   }
   fs.writeFileSync(gradlePath, gradle, 'utf8');
 
   // 2. Apply #023c40 dark teal theme colors to prevent white flash on launch
-  const colorsPath = path.join(androidDir, 'app', 'src', 'main', 'res', 'values', 'colors.xml');
+  const valuesDir = path.join(androidDir, 'app', 'src', 'main', 'res', 'values');
+  const colorsPath = path.join(valuesDir, 'colors.xml');
   const colorsXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="colorPrimary">#023c40</color>
     <color name="colorPrimaryDark">#023c40</color>
     <color name="colorAccent">#2dd4bf</color>
+</resources>
+`;
+  const launcherBgPath = path.join(valuesDir, 'ic_launcher_background.xml');
+  const launcherBgXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
     <color name="ic_launcher_background">#023c40</color>
 </resources>
 `;
-  fs.mkdirSync(path.dirname(colorsPath), { recursive: true });
+  fs.mkdirSync(valuesDir, { recursive: true });
   fs.writeFileSync(colorsPath, colorsXml, 'utf8');
+  fs.writeFileSync(launcherBgPath, launcherBgXml, 'utf8');
 
   // 3. Copy Bead-Wizard PNG icons into Android mipmap directories
   const icon512 = path.join(rootDir, 'public', 'icon-512.png');
