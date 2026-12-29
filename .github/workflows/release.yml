@@ -85,21 +85,16 @@ jobs:
           node -e '
             const fs = require("fs");
             const ver = process.env.VERSION;
-            let notes = `Automated release for Bead-Wizard v${ver}.
-
-Live PWA: https://distantvision85-svg.github.io/Bead-Wizard/`;
+            let notes = `Automated release for Bead-Wizard v${ver}.\n\nLive PWA: https://distantvision85-svg.github.io/Bead-Wizard/`;
             if (fs.existsSync("CHANGELOG.md")) {
               const md = fs.readFileSync("CHANGELOG.md", "utf8");
-              const re = new RegExp(`## \[${ver.replace(/\./g, "\.")}\][^\n]*\n([\s\S]*?)(?=\n## \[|$)`);
+              const re = new RegExp(`## \\[${ver.replace(/\./g, "\\.")}\\][^\\n]*\\n([\\s\\S]*?)(?=\\n## \\[|$)`);
               const m = md.match(re);
               if (m && m[1].trim()) {
-                notes = m[1].trim() + "
-
-**Live PWA:** https://distantvision85-svg.github.io/Bead-Wizard/";
+                notes = m[1].trim() + "\n\n**Live PWA:** https://distantvision85-svg.github.io/Bead-Wizard/";
               }
             }
-            fs.writeFileSync("release-notes.md", notes + "
-");
+            fs.writeFileSync("release-notes.md", notes + "\n");
           '
         env:
           VERSION: ${{ steps.meta.outputs.version }}
@@ -109,4 +104,9 @@ Live PWA: https://distantvision85-svg.github.io/Bead-Wizard/`;
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ steps.meta.outputs.tag }}"             "bead-wizard-${{ steps.meta.outputs.tag }}-android.apk"             "bead-wizard-${{ steps.meta.outputs.tag }}-dist.zip"             --title "Bead-Wizard ${{ steps.meta.outputs.tag }}"             --notes-file release-notes.md             --target "${{ github.sha }}"
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            "bead-wizard-${{ steps.meta.outputs.tag }}-android.apk" \
+            "bead-wizard-${{ steps.meta.outputs.tag }}-dist.zip" \
+            --title "Bead-Wizard ${{ steps.meta.outputs.tag }}" \
+            --notes-file release-notes.md \
+            --target "${{ github.sha }}"
