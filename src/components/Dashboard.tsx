@@ -55,7 +55,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   return (
-    <div className="space-y-5 text-white select-none max-w-6xl mx-auto py-3 pb-20 lg:pb-6">
+    <div className="space-y-4 sm:space-y-5 text-white select-none max-w-6xl mx-auto pt-2 pb-24 lg:py-3 lg:pb-6">
       {/* Visual Header Block */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0b1c1e]/70 border border-white/10 p-5 sm:p-6 rounded-2xl">
         <div className="space-y-1.5">
@@ -96,16 +96,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Saved Projects Multi-Project Shelf */}
       {onSaveProjectSnapshot && (
-        <div className="bg-[#0b1c1e]/55 border border-white/10 p-4 sm:p-5 rounded-2xl space-y-3">
+        <div className="bg-[#0b1c1e]/55 border border-white/10 p-4 sm:p-5 rounded-2xl space-y-3 overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div>
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <FolderOpen size={15} className="text-teal-400" />
-                <span>Saved Projects Library</span>
-                <span className="text-[11px] font-mono text-slate-400 font-normal">({savedProjects.length} stored offline)</span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-white flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="inline-flex items-center gap-2">
+                  <FolderOpen size={15} className="text-teal-400 shrink-0" />
+                  <span>Saved Projects</span>
+                </span>
+                <span className="text-[11px] font-mono text-slate-400 font-normal whitespace-nowrap">
+                  ({savedProjects.length} offline)
+                </span>
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
               <input
                 type="text"
                 value={newProjectName}
@@ -113,15 +117,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onKeyDown={(e) => { if (e.key === 'Enter') handleQuickSave(); }}
                 placeholder="Name current draft..."
                 aria-label="New saved project name"
-                className="bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-400 w-44 sm:w-52"
+                className="bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-400 flex-1 min-w-0 sm:w-52"
               />
               <button
                 type="button"
                 onClick={handleQuickSave}
-                className="px-3 py-1.5 rounded-lg bg-teal-600/30 hover:bg-teal-600/50 border border-teal-500/40 text-teal-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-teal-600/30 hover:bg-teal-600/50 border border-teal-500/40 text-teal-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
               >
                 <Save size={13} />
-                <span>Save Snapshot</span>
+                <span>Save<span className="hidden sm:inline"> Snapshot</span></span>
               </button>
             </div>
           </div>

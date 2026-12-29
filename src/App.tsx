@@ -455,7 +455,7 @@ export default function App() {
 
   return (
     <div 
-      className="flex flex-col h-dvh w-full max-w-none p-2 lg:p-3 safe-top overflow-hidden relative transition-all duration-500 ease-in-out select-none"
+      className="flex flex-col h-dvh w-full max-w-none px-0 pb-2 pt-0 lg:p-3 safe-top overflow-hidden relative transition-all duration-500 ease-in-out select-none"
       style={{
         background: state.themePreference 
           ? `linear-gradient(135deg, ${state.themePreference} 0%, #030114 100%)` 
@@ -517,11 +517,11 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <header className="print:hidden h-[64px] flex items-center justify-between px-3 sm:px-6 mb-3 shrink-0 glass-panel border border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.1)] relative z-[110]">
-        <div className="flex items-center gap-2 sm:gap-3">
+      <header className="print:hidden h-12 sm:h-[56px] flex items-center justify-between px-3 sm:px-5 mb-2 lg:mb-3 shrink-0 bg-[#03171a]/80 backdrop-blur-md border-b border-white/10 lg:glass-panel lg:border lg:rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.2)] relative z-[110]">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           {currScreen === 'editor' && (
             <button 
-              className="p-1.5 sm:p-2 text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer"
+              className="p-1.5 text-slate-200 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer shrink-0"
               onClick={() => {
                 const target = !leftOpen;
                 setLeftOpen(target);
@@ -531,17 +531,19 @@ export default function App() {
               aria-label="Toggle Left Menu"
               title="Toggle Left Menu"
             >
-              {leftOpen ? <X size={20} /> : <Menu size={20} />}
+              {leftOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           )}
           <button
             type="button"
             onClick={() => setCurrScreen('dashboard')}
             aria-label="Bead Wizard Dashboard"
-            className="flex items-center gap-2 sm:gap-3 font-bold text-lg sm:text-xl tracking-tight text-white ml-2 animate-pulse-subtle cursor-pointer hover:opacity-85 bg-transparent border-0 p-1 rounded-lg"
+            className="flex items-center gap-2 font-bold text-sm sm:text-lg tracking-tight text-white cursor-pointer hover:opacity-85 bg-transparent border-0 py-1 px-0.5 rounded-lg min-w-0"
           >
-            <div className="w-5 h-5 sm:w-6 sm:h-6 bg-teal-400 rounded-full shadow-[0_0_15px_rgba(20,184,166,1)] shrink-0" />
-            <span className="hidden sm:inline">Bead Wizard</span>
+            <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[2.5px] border-teal-400 flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(45,212,191,0.45)]">
+              <span className="w-2 h-2 rounded-full bg-sky-400" />
+            </span>
+            <span className="truncate">Bead Wizard</span>
           </button>
         </div>
 
@@ -647,7 +649,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="print:hidden flex-1 flex gap-3 min-h-0 relative overflow-hidden">
+      <main className="print:hidden flex-1 flex gap-3 min-h-0 relative overflow-hidden px-2 lg:px-0">
         <AnimatePresence mode="popLayout" initial={false}>
         {currScreen === 'editor' ? (
           <motion.div 

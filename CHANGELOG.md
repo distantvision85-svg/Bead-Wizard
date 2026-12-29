@@ -2,6 +2,11 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [1.6.3] - 2026-12-29
+### Fixed
+- **Mobile Top Bar Redesign**: Replaced the oversized floating mobile header with a sleek, slim (`48px`) flush bar displaying the Bead Wizard ring emblem and app title cleanly on phones.
+- **Dashboard Save Button Overhang**: Made the Saved Projects draft input `flex-1 min-w-0` with a compact `Save` button on narrow screens so it never overhangs the card or screen edge, and tightened Saved Projects header wrapping.
+
 ## [1.6.0] - 2026-12-29
 ### Added
 - **Offline Android App (Capacitor)**: Added Capacitor 6 Android wrapper (`com.distantvision.beadwizard`) that bundles the compiled studio and 4,597-SKU bead catalog directly inside `bead-wizard-v1.6.0-android.apk` for 100% offline installation and first launch.
