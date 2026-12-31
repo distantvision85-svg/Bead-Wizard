@@ -2,6 +2,11 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [2.0.5] - 2026-12-31
+### Fixed
+- **Grid Dimension `Enter` Key Undo Duplication (`src/components/SidebarLeft.tsx`)**: Removed the redundant `commitColsDraft()` / `commitRowsDraft()` call before `.blur()` inside the `Enter` handler so committing a typed dimension pushes a single undo snapshot.
+- **Staggered Two-Finger Pinch Guard (`src/components/CanvasArea.tsx`)**: Deferred touch `startPainting` by `45ms` (flushed immediately on quick tap release, canceled if a second finger lands) so slightly staggered pinch-zoom gestures no longer paint a stray bead.
+
 ## [2.0.4] - 2026-12-31
 ### Fixed
 - **Single-Fire Pointer Painting (`src/components/CanvasArea.tsx`)**: Unified DOM bead start interaction onto `onPointerDown` (`e.isPrimary`) with pinch-zoom guard, eliminating mobile touch+mouse double-firing that duplicated Undo snapshots and broke the Eyedropper (`pipette`) tool on phones.

@@ -100,6 +100,8 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const pendingTouchPaintRef = useRef<{ timer: number; index: number } | null>(null);
+  const startPaintingRef = useRef<(index: number) => void>(() => {});
   const draggingCustomColorRef = useRef<string | null>(null);
   
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -265,6 +267,10 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
     window.addEventListener('touchcancel', handleMouseUpGlobal);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      if (pendingTouchPaintRef.current !== null) {
+        window.clearTimeout(pendingTouchPaintRef.current.timer);
+        pendingTouchPaintRef.current = null;
+      }
       window.removeEventListener('mouseup', handleMouseUpGlobal);
       window.removeEventListener('touchend', handleMouseUpGlobal);
       window.removeEventListener('pointerup', handleMouseUpGlobal);
@@ -496,6 +502,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
       handleBeadPaint(index, true);
     }
   };
+  startPaintingRef.current = startPainting;
 
   // Recursive Flood Fill (Bucket Tool) mapping 4-way contiguous cells of matching color
   const triggerFloodFill = (startIndex: number) => {
@@ -1004,6 +1011,10 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
           ref={stageScrollRef}
           onTouchStart={(e) => {
             if (e.touches.length === 2) {
+              if (pendingTouchPaintRef.current !== null) {
+                window.clearTimeout(pendingTouchPaintRef.current.timer);
+                pendingTouchPaintRef.current = null;
+              }
               setIsPainting(false);
               const dx = e.touches[0].clientX - e.touches[1].clientX;
               const dy = e.touches[0].clientY - e.touches[1].clientY;
@@ -1022,8 +1033,17 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
               }
             }
           }}
-          onTouchEnd={() => {
-            pinchStartRef.current = null;
+          onTouchEnd={(e) => {
+            if (pendingTouchPaintRef.current !== null && !pinchStartRef.current && e.touches.length === 0) {
+              const pending = pendingTouchPaintRef.current;
+              pendingTouchPaintRef.current = null;
+              window.clearTimeout(pending.timer);
+              startPaintingRef.current(pending.index);
+              setIsPainting(false);
+            }
+            if (e.touches.length < 2) {
+              pinchStartRef.current = null;
+            }
           }}
           onMouseDown={(e) => {
             if (brushMode === 'pan' && stageScrollRef.current) {
@@ -1221,6 +1241,19 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                       if (!e.isPrimary) return;
                       if (e.pointerType === 'mouse' && e.button !== 0) return;
                       if (pinchStartRef.current) return;
+                      if (e.pointerType === 'touch') {
+                        if (pendingTouchPaintRef.current !== null) {
+                          window.clearTimeout(pendingTouchPaintRef.current.timer);
+                        }
+                        const timer = window.setTimeout(() => {
+                          pendingTouchPaintRef.current = null;
+                          if (!pinchStartRef.current) {
+                            startPaintingRef.current(i);
+                          }
+                        }, 45);
+                        pendingTouchPaintRef.current = { timer, index: i };
+                        return;
+                      }
                       startPainting(i);
                     }}
                     onMouseEnter={() => {

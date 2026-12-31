@@ -691,7 +691,6 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       onBlur={commitColsDraft}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
-                          commitColsDraft();
                           (e.target as HTMLInputElement).blur();
                         }
                       }}
@@ -709,7 +708,6 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       onBlur={commitRowsDraft}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
-                          commitRowsDraft();
                           (e.target as HTMLInputElement).blur();
                         }
                       }}
