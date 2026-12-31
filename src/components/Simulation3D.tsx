@@ -66,12 +66,22 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
     }
   }, [state.simulationGeometry]);
   
-  // Mouse / Touch interaction drag tracking
+  // Mouse / Touch interaction drag & pinch-zoom tracking
   const isDragging = useRef<boolean>(false);
   const previousCoords = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
 
-  // Handle Drag Start
+  // Handle Drag / Pinch Start
   const handleDragStart = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if ('touches' in e && e.touches.length === 2) {
+      isDragging.current = false;
+      setIsOrbiting(false);
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartRef.current = { dist: Math.hypot(dx, dy), scale: scaleFactor };
+      return;
+    }
+    pinchStartRef.current = null;
     const point = 'touches' in e ? e.touches[0] : e;
     if (!point) return;
     isDragging.current = true;
@@ -81,8 +91,19 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
     scheduleRenderRef.current();
   };
 
-  // Handle Drag Move
+  // Handle Drag / Pinch Move
   const handleDragMove = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if ('touches' in e && e.touches.length === 2 && pinchStartRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const curDist = Math.hypot(dx, dy);
+      if (pinchStartRef.current.dist > 0) {
+        const ratio = curDist / pinchStartRef.current.dist;
+        const nextScale = Math.max(0.4, Math.min(2.5, parseFloat((pinchStartRef.current.scale * ratio).toFixed(2))));
+        setScaleFactor(nextScale);
+      }
+      return;
+    }
     if (!isDragging.current) return;
     const point = 'touches' in e ? e.touches[0] : e;
     if (!point) return;
@@ -101,9 +122,10 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
     scheduleRenderRef.current();
   };
 
-  // Handle Drag End
+  // Handle Drag / Pinch End
   const handleDragEnd = () => {
     isDragging.current = false;
+    pinchStartRef.current = null;
   };
 
   // 3D Rendering Animation Loop

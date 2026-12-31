@@ -40,7 +40,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
-  const installedVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.3';
+  const installedVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.4';
 
   const handleCheckForUpdates = async () => {
     setCheckingUpdate(true);
@@ -588,7 +588,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   try {
                     const [projects, stash] = await Promise.all([listProjectsFromDb(), getAllStash()]);
                     const payload = {
-                      schemaVersion: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.3',
+                      schemaVersion: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.4',
                       exportedAt: new Date().toISOString(),
                       state,
                       projects,

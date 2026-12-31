@@ -2,6 +2,15 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [2.0.4] - 2026-12-31
+### Fixed
+- **Single-Fire Pointer Painting (`src/components/CanvasArea.tsx`)**: Unified DOM bead start interaction onto `onPointerDown` (`e.isPrimary`) with pinch-zoom guard, eliminating mobile touch+mouse double-firing that duplicated Undo snapshots and broke the Eyedropper (`pipette`) tool on phones.
+- **Safe Grid Dimension Editing & Preset Undo (`src/components/SidebarLeft.tsx`)**: Buffered Bead Columns/Rows inputs in local drafts committed on `onBlur`/`Enter` so clearing a number mid-keystroke no longer crops the grid to `4`, and pushed an Undo snapshot before applying Standard Grid Sizes presets.
+
+### Added
+- **3D Preview Pinch-to-Zoom (`src/components/Simulation3D.tsx`)**: Added two-finger pinch-to-zoom on the 3D canvas matching the 2D Editor.
+- **Native Share Fallback for SKU Shopping List (`src/components/SidebarRight.tsx`)**: Routed Shopping List copy failures on Android WebView to the native Share/Save sheet as a `.txt` export.
+
 ## [2.0.3] - 2026-12-31
 ### Fixed
 - **IndexedDB Hydration & Resize Safety (`src/App.tsx`)**: Gated image reprocessing and auto-save behind an `isHydrated` flag so initial mount image processing can never overwrite restored hand-painted drafts, and synced `prevDimsRef` on hydration, project load, import, create, and backup restore so post-load resizes never scramble bead layouts.

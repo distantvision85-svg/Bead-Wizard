@@ -1217,9 +1217,11 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                   <div 
                     key={i}
                     data-index={i}
-                    onMouseDown={() => startPainting(i)}
-                    onTouchStart={(e) => {
-                      if (e.touches.length === 1) startPainting(i);
+                    onPointerDown={(e) => {
+                      if (!e.isPrimary) return;
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
+                      if (pinchStartRef.current) return;
+                      startPainting(i);
                     }}
                     onMouseEnter={() => {
                       setHoveredCell({ r: rowIndex + 1, c: colIndex + 1, color: isEmpty ? 'Empty' : color });

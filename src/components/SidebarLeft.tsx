@@ -3,7 +3,7 @@ import { resizeGridPreservingBeads } from '../utils/patternTools';
 import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
 import { getStitchLattice } from '../utils/wrappingEngine';
 import { OFFLINE_SAMPLE_IMAGE } from '../utils/sampleImage';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, BeadingStyle, LogicEngine } from '../types';
 import { BEADING_HANDBOOK } from '../beadHandbook';
 import { 
@@ -52,6 +52,46 @@ interface SidebarLeftProps {
 
 export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushToUndo }) => {
   const [activeTab, setActiveTab] = useState<'plan' | 'handbook'>('plan');
+  const [colsDraft, setColsDraft] = useState<string>(String(state.cols));
+  const [rowsDraft, setRowsDraft] = useState<string>(String(state.rows));
+
+  useEffect(() => {
+    setColsDraft(String(state.cols));
+  }, [state.cols]);
+
+  useEffect(() => {
+    setRowsDraft(String(state.rows));
+  }, [state.rows]);
+
+  const commitColsDraft = () => {
+    const parsed = parseInt(colsDraft, 10);
+    const val = Number.isFinite(parsed)
+      ? Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, parsed))
+      : state.cols;
+    setColsDraft(String(val));
+    if (val === state.cols) return;
+    pushToUndo?.(state.gridData);
+    setState(s => ({
+      ...s,
+      cols: val,
+      gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, val, s.rows),
+    }));
+  };
+
+  const commitRowsDraft = () => {
+    const parsed = parseInt(rowsDraft, 10);
+    const val = Number.isFinite(parsed)
+      ? Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, parsed))
+      : state.rows;
+    setRowsDraft(String(val));
+    if (val === state.rows) return;
+    pushToUndo?.(state.gridData);
+    setState(s => ({
+      ...s,
+      rows: val,
+      gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, s.cols, val),
+    }));
+  };
   const [openSections, setOpenSections] = useState<{ workflow: boolean; blueprint: boolean; image: boolean }>({
     workflow: true,
     blueprint: true,
@@ -644,12 +684,16 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <label className="block text-[11px] mb-1 text-slate-400 font-medium">Bead Columns (W)</label>
                     <input 
                       type="number"
+                      inputMode="numeric"
                       min={MIN_GRID_DIM} max={MAX_GRID_DIM}
-                      value={state.cols}
-                      onChange={(e) => {
-                        const val = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, parseInt(e.target.value) || MIN_GRID_DIM));
-                        pushToUndo?.(state.gridData);
-                        setState(s => ({ ...s, cols: val, gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, val, s.rows) }));
+                      value={colsDraft}
+                      onChange={(e) => setColsDraft(e.target.value)}
+                      onBlur={commitColsDraft}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          commitColsDraft();
+                          (e.target as HTMLInputElement).blur();
+                        }
                       }}
                       className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
                     />
@@ -658,12 +702,16 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                     <label className="block text-[11px] mb-1 text-slate-400 font-medium">Bead Rows (H)</label>
                     <input 
                       type="number"
+                      inputMode="numeric"
                       min={MIN_GRID_DIM} max={MAX_GRID_DIM}
-                      value={state.rows}
-                      onChange={(e) => {
-                        const val = Math.max(MIN_GRID_DIM, Math.min(MAX_GRID_DIM, parseInt(e.target.value) || MIN_GRID_DIM));
-                        pushToUndo?.(state.gridData);
-                        setState(s => ({ ...s, rows: val, gridData: s.sourceImage ? s.gridData : resizeGridPreservingBeads(s.gridData, s.cols, s.rows, s.cols, val) }));
+                      value={rowsDraft}
+                      onChange={(e) => setRowsDraft(e.target.value)}
+                      onBlur={commitRowsDraft}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          commitRowsDraft();
+                          (e.target as HTMLInputElement).blur();
+                        }
                       }}
                       className="w-full bg-black/20 border border-white/15 p-2 rounded-md text-white text-sm outline-none focus:border-teal-400 text-center"
                     />
@@ -680,6 +728,8 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                       const val = e.target.value;
                       if (val === 'custom') return;
                       const [c, r] = val.split('x').map(Number);
+                      if (c === state.cols && r === state.rows) return;
+                      pushToUndo?.(state.gridData);
                       setState(s => ({
                         ...s,
                         cols: c,

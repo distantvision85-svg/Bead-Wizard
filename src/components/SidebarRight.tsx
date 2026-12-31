@@ -4,6 +4,7 @@ import { BEADING_HANDBOOK, checkMaterialCompatibility } from '../beadHandbook';
 import { countPaintedBeads, isEmptyBead } from '../utils/colorContrast';
 import { CatalogBead, loadBeadCatalog, matchHexToCatalogBead } from '../data/beadCatalog';
 import { getAllStash, setStashEntry, StashEntry } from '../utils/offlineDb';
+import { saveOrShareFile } from '../utils/nativeBridge';
 import { transposeGridToMaterial } from '../utils/patternTools';
 import {
   Lightbulb,
@@ -130,7 +131,16 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({
       await navigator.clipboard.writeText(text);
       showToast?.(`Copied ${list.length} SKU shopping list to clipboard`, 'success');
     } catch {
-      showToast?.('Clipboard unavailable — check Print/PDF sheet for BOM', 'info');
+      try {
+        await saveOrShareFile({
+          filename: `bead-wizard-shopping-list-${state.cols}x${state.rows}.txt`,
+          content: text,
+          mimeType: 'text/plain;charset=utf-8',
+        });
+        showToast?.(`Exported ${list.length} SKU shopping list`, 'success');
+      } catch {
+        showToast?.('Could not copy or share shopping list', 'error');
+      }
     }
   };
 
