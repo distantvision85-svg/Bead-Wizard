@@ -1,5 +1,5 @@
 import { simulateColorVision, detectColorVisionConflicts } from '../src/utils/colorVision';
-import { parseBeadWizardPatternJson } from '../src/utils/patternImport';
+import { applyImportedPatternToState, parseBeadWizardPatternJson } from '../src/utils/patternImport';
 import { isNewerVersion } from '../src/utils/updateChecker';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -400,4 +400,49 @@ test('parseBeadWizardPatternJson validates dimensions and extracts palette safel
 
   const bad = parseBeadWizardPatternJson(JSON.stringify({ cols: 4, rows: 4, gridData: ['#fff'] }));
   assert.equal(bad.ok, false);
+});
+
+test('parseBeadWizardPatternJson sanitizes unknown styles/rowOffsets and clears stale metadata', () => {
+  const res = parseBeadWizardPatternJson(JSON.stringify({
+    cols: 4,
+    rows: 4,
+    style: 'Invalid Stitch Name',
+    rowOffsets: { 0: 2, 1: 999, 99: 1, bad: 'NaN' },
+    gridData: Array(16).fill('#ef4444'),
+  }));
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.patch.style, undefined);
+    assert.deepEqual(res.patch.rowOffsets, { 0: 2, 1: 4 });
+    const next = applyImportedPatternToState(
+      {
+        style: 'Peyote Stitch (Flat)',
+        logicEngine: 'CIEDE2000 Perceptual (Catalog)',
+        spacing: 1.6,
+        sourceImage: null,
+        activeColor: '#ffffff',
+        palette: ['#ffffff'],
+        gridVisible: true,
+        overlayOpacity: 40,
+        material: 'Miyuki Delica 11/0',
+        cols: 30,
+        rows: 20,
+        gridData: Array(600).fill('#ffffff'),
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        brightness: 100,
+        contrast: 100,
+        saturation: 100,
+        rotation: 0,
+        targetFormLabel: 'Old Lighter Case',
+        projectName: 'Old Project',
+        highlightedColor: '#ffffff',
+      },
+      res.patch
+    );
+    assert.equal(next.targetFormLabel, undefined);
+    assert.equal(next.highlightedColor, null);
+    assert.equal(next.projectName, 'Imported Pattern (4×4)');
+  }
 });

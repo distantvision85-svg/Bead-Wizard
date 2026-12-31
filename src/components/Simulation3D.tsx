@@ -1,4 +1,5 @@
 import { EMPTY_BEAD_COLOR } from '../utils/colorContrast';
+import { simulateColorVision } from '../utils/colorVision';
 import React, { useRef, useState, useEffect } from 'react';
 import { AppState, BeadMaterial, SimulationGeometryMode } from '../types';
 import { hexToRgbTuple } from '../data/beadCatalog';
@@ -47,7 +48,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
       (state.style.includes('Crochet') ? 'Crochet Rope (Helical)' : state.style.includes('Tube') ? 'Cylinder' : 'Flat Roll')
   );
   const [beadGloss, setBeadGloss] = useState<'high' | 'matte' | 'satin'>('high');
-  const [cameraDistance, setCameraDistance] = useState<number>(450);
+  const cameraDistance = 450;
   const [scaleFactor, setScaleFactor] = useState<number>(1.2);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
@@ -71,21 +72,23 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
 
   // Handle Drag Start
   const handleDragStart = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    const point = 'touches' in e ? e.touches[0] : e;
+    if (!point) return;
     isDragging.current = true;
     setIsOrbiting(false); // Stop auto-orbit when user interacts!
 
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    previousCoords.current = { x: clientX, y: clientY };
+    previousCoords.current = { x: point.clientX, y: point.clientY };
     scheduleRenderRef.current();
   };
 
   // Handle Drag Move
   const handleDragMove = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isDragging.current) return;
-    
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    const point = 'touches' in e ? e.touches[0] : e;
+    if (!point) return;
+
+    const clientX = point.clientX;
+    const clientY = point.clientY;
     
     const deltaX = clientX - previousCoords.current.x;
     const deltaY = clientY - previousCoords.current.y;
@@ -170,9 +173,13 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
           const index = r * cols + c;
           let rawColor = state.gridData[index];
           
-          // Fallback of background grid
-          if (!rawColor || rawColor === EMPTY_BEAD_COLOR) {
+          // Fallback of background grid (skip empty cells in Freeform Mode)
+          const isEmpty = !rawColor || rawColor === EMPTY_BEAD_COLOR;
+          if (isEmpty) {
+            if (state.freeformMode) continue;
             rawColor = 'rgba(255,255,255,0.07)';
+          } else {
+            rawColor = simulateColorVision(rawColor, state.colorblindMode);
           }
 
           let x = 0;
@@ -541,7 +548,7 @@ export const Simulation3D: React.FC<Simulation3DProps> = ({ state, setState }) =
         cancelAnimationFrame(animationFrameId);
       }
     };
-  }, [state.cols, state.rows, state.gridData, state.spacing, state.material, state.style, isOrbiting, geometry, beadGloss, cameraDistance, scaleFactor]);
+  }, [state.cols, state.rows, state.gridData, state.spacing, state.material, state.style, state.colorblindMode, state.freeformMode, isOrbiting, geometry, beadGloss, scaleFactor]);
 
   return (
     <div className="flex-1 flex flex-col relative h-full min-w-0 bg-[#0b0b0f] rounded-xl overflow-hidden border border-white/5 select-none animate-fade-in">

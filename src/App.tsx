@@ -138,22 +138,34 @@ export default function App() {
   }, [state]);
 
   const skipImageReprocessOnceRef = useRef(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // Pre-warm offline 4,597 SKU bead catalog & hydrate active draft from IndexedDB (primary store)
   useEffect(() => {
+    let active = true;
     void loadBeadCatalog();
-    void listProjectsFromDb().then(setSavedProjects);
-    void idbGet<AppState>('active-draft').then((saved) => {
-      if (saved && Array.isArray(saved.gridData) && saved.gridData.length > 0) {
-        if (saved.themePreference === '#052326') {
-          saved.themePreference = '#023c40';
-        }
-        skipImageReprocessOnceRef.current = true;
-        setState((prev) => ({ ...prev, ...saved }));
-        // Clear legacy localStorage draft so stale small drafts never conflict with IndexedDB
-        try { localStorage.removeItem('bead-wizard-project-draft'); } catch { /* ignore */ }
-      }
+    void listProjectsFromDb().then((list) => {
+      if (active) setSavedProjects(list);
     });
+    void idbGet<AppState>('active-draft')
+      .then((saved) => {
+        if (!active) return;
+        if (saved && Array.isArray(saved.gridData) && saved.gridData.length > 0) {
+          if (saved.themePreference === '#052326') {
+            saved.themePreference = '#023c40';
+          }
+          skipImageReprocessOnceRef.current = true;
+          if (typeof saved.cols === 'number' && typeof saved.rows === 'number') {
+            prevDimsRef.current = { cols: saved.cols, rows: saved.rows };
+          }
+          setState((prev) => ({ ...prev, ...saved }));
+          // Clear legacy localStorage draft so stale small drafts never conflict with IndexedDB
+          try { localStorage.removeItem('bead-wizard-project-draft'); } catch { /* ignore */ }
+        }
+      })
+      .finally(() => {
+        if (active) setIsHydrated(true);
+      });
     const onOfflineReady = () => showToast('Offline mode ready — 4,597 bead SKUs cached', 'success');
     const onUpdateReady = (ev: Event) => {
       const detail = (ev as CustomEvent<{ updateSW?: (reloadPage?: boolean) => Promise<void> }>).detail;
@@ -165,6 +177,7 @@ export default function App() {
     window.addEventListener('bead-wizard-offline-ready', onOfflineReady);
     window.addEventListener('bead-wizard-update-ready', onUpdateReady);
     return () => {
+      active = false;
       window.removeEventListener('bead-wizard-offline-ready', onOfflineReady);
       window.removeEventListener('bead-wizard-update-ready', onUpdateReady);
     };
@@ -181,7 +194,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (state.autoSaveInterval === 'manual') return;
+    if (!isHydrated || state.autoSaveInterval === 'manual') return;
 
     let timeMs = 60000;
     if (state.autoSaveInterval === '30s') timeMs = 30000;
@@ -192,7 +205,7 @@ export default function App() {
     }, timeMs);
 
     return () => clearInterval(interval);
-  }, [state.autoSaveInterval]);
+  }, [isHydrated, state.autoSaveInterval]);
 
   // Apply UI Density & High Contrast Mode globally to document.body
   useEffect(() => {
@@ -224,8 +237,12 @@ export default function App() {
 
   const handleLoadSavedProject = (record: SavedProjectRecord) => {
     if (record.state && typeof record.state === 'object') {
+      const saved = record.state as Partial<AppState>;
       skipImageReprocessOnceRef.current = true;
-      setState((prev) => ({ ...prev, ...(record.state as Partial<AppState>), projectName: record.name }));
+      if (typeof saved.cols === 'number' && typeof saved.rows === 'number') {
+        prevDimsRef.current = { cols: saved.cols, rows: saved.rows };
+      }
+      setState((prev) => ({ ...prev, ...saved, highlightedColor: null, projectName: record.name }));
       setCurrScreen('editor');
       showToast(`Opened "${record.name}"`, 'success');
     }
@@ -255,6 +272,10 @@ export default function App() {
   const MAX_UNDO_HISTORY = 40;
   const [undoStack, setUndoStack] = useState<GridSnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<GridSnapshot[]>([]);
+  const undoStackRef = useRef<GridSnapshot[]>([]);
+  const redoStackRef = useRef<GridSnapshot[]>([]);
+  undoStackRef.current = undoStack;
+  redoStackRef.current = redoStack;
   const modalOpenRef = useRef(false);
   modalOpenRef.current = settingsPageOpen || printModeActive;
   const prevDimsRef = useRef({ cols: state.cols, rows: state.rows });
@@ -266,57 +287,68 @@ export default function App() {
       rows: stateRef.current.rows,
       gridData: [...gridSnapshot],
     };
-    setUndoStack(prev => {
-      const next = [...prev, snap];
-      return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
-    });
+    const nextUndo = [...undoStackRef.current, snap];
+    const boundedUndo = nextUndo.length > MAX_UNDO_HISTORY ? nextUndo.slice(nextUndo.length - MAX_UNDO_HISTORY) : nextUndo;
+    undoStackRef.current = boundedUndo;
+    redoStackRef.current = [];
+    setUndoStack(boundedUndo);
     setRedoStack([]);
   };
 
   const handleUndo = () => {
-    setUndoStack(prev => {
-      if (prev.length === 0) return prev;
-      const previous = prev[prev.length - 1];
-      const currentSnap: GridSnapshot = {
-        cols: stateRef.current.cols,
-        rows: stateRef.current.rows,
-        gridData: [...stateRef.current.gridData],
-      };
-      setRedoStack(rPrev => {
-        const next = [...rPrev, currentSnap];
-        return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
-      });
-      prevDimsRef.current = { cols: previous.cols, rows: previous.rows };
-      setState(s => ({ ...s, cols: previous.cols, rows: previous.rows, gridData: previous.gridData }));
-      return prev.slice(0, -1);
-    });
+    const currentUndo = undoStackRef.current;
+    if (currentUndo.length === 0) return;
+    const previous = currentUndo[currentUndo.length - 1];
+    const nextUndo = currentUndo.slice(0, -1);
+    const currentSnap: GridSnapshot = {
+      cols: stateRef.current.cols,
+      rows: stateRef.current.rows,
+      gridData: [...stateRef.current.gridData],
+    };
+    const nextRedoRaw = [...redoStackRef.current, currentSnap];
+    const nextRedo = nextRedoRaw.length > MAX_UNDO_HISTORY ? nextRedoRaw.slice(nextRedoRaw.length - MAX_UNDO_HISTORY) : nextRedoRaw;
+
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = nextRedo;
+    prevDimsRef.current = { cols: previous.cols, rows: previous.rows };
+    setUndoStack(nextUndo);
+    setRedoStack(nextRedo);
+    setState(s => ({ ...s, cols: previous.cols, rows: previous.rows, gridData: previous.gridData }));
   };
 
   const handleRedo = () => {
-    setRedoStack(prev => {
-      if (prev.length === 0) return prev;
-      const nextSnap = prev[prev.length - 1];
-      const currentSnap: GridSnapshot = {
-        cols: stateRef.current.cols,
-        rows: stateRef.current.rows,
-        gridData: [...stateRef.current.gridData],
-      };
-      setUndoStack(uPrev => {
-        const next = [...uPrev, currentSnap];
-        return next.length > MAX_UNDO_HISTORY ? next.slice(next.length - MAX_UNDO_HISTORY) : next;
-      });
-      prevDimsRef.current = { cols: nextSnap.cols, rows: nextSnap.rows };
-      setState(s => ({ ...s, cols: nextSnap.cols, rows: nextSnap.rows, gridData: nextSnap.gridData }));
-      return prev.slice(0, -1);
-    });
+    const currentRedo = redoStackRef.current;
+    if (currentRedo.length === 0) return;
+    const nextSnap = currentRedo[currentRedo.length - 1];
+    const nextRedo = currentRedo.slice(0, -1);
+    const currentSnap: GridSnapshot = {
+      cols: stateRef.current.cols,
+      rows: stateRef.current.rows,
+      gridData: [...stateRef.current.gridData],
+    };
+    const nextUndoRaw = [...undoStackRef.current, currentSnap];
+    const nextUndo = nextUndoRaw.length > MAX_UNDO_HISTORY ? nextUndoRaw.slice(nextUndoRaw.length - MAX_UNDO_HISTORY) : nextUndoRaw;
+
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = nextRedo;
+    prevDimsRef.current = { cols: nextSnap.cols, rows: nextSnap.rows };
+    setRedoStack(nextRedo);
+    setUndoStack(nextUndo);
+    setState(s => ({ ...s, cols: nextSnap.cols, rows: nextSnap.rows, gridData: nextSnap.gridData }));
   };
 
-  const backStateRef = useRef({ settingsPageOpen, printModeActive, currScreen });
-  backStateRef.current = { settingsPageOpen, printModeActive, currScreen };
+  const backStateRef = useRef({ settingsPageOpen, printModeActive, currScreen, leftOpen, rightOpen });
+  backStateRef.current = { settingsPageOpen, printModeActive, currScreen, leftOpen, rightOpen };
 
   useEffect(() => {
     return registerAndroidBackHandler(() => {
-      const { settingsPageOpen: prefsOpen, printModeActive: printOpen, currScreen: screen } = backStateRef.current;
+      const {
+        settingsPageOpen: prefsOpen,
+        printModeActive: printOpen,
+        currScreen: screen,
+        leftOpen: isLeftOpen,
+        rightOpen: isRightOpen,
+      } = backStateRef.current;
       if (prefsOpen) {
         setSettingsPageOpen(false);
         return true;
@@ -324,6 +356,16 @@ export default function App() {
       if (printOpen) {
         setPrintModeActive(false);
         return true;
+      }
+      if (screen === 'editor' && window.innerWidth < 1024) {
+        if (isLeftOpen) {
+          setLeftOpen(false);
+          return true;
+        }
+        if (isRightOpen) {
+          setRightOpen(false);
+          return true;
+        }
       }
       if (screen !== 'dashboard') {
         setCurrScreen('dashboard');
@@ -374,8 +416,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!isHydrated) return;
     if (skipImageReprocessOnceRef.current) {
       skipImageReprocessOnceRef.current = false;
+      prevDimsRef.current = { cols: state.cols, rows: state.rows };
       return;
     }
     if (state.sourceImage) {
@@ -447,7 +491,8 @@ export default function App() {
     state.ditherMode,
     state.despeckle,
     state.maxColors,
-    state.finishFilter
+    state.finishFilter,
+    isHydrated
   ]);
 
   if (currScreen === 'splash') {
@@ -753,6 +798,7 @@ export default function App() {
                 onDeleteSavedProject={handleDeleteSavedProject}
                 onImportPattern={(patch: ImportedPatternPatch) => {
                   skipImageReprocessOnceRef.current = true;
+                  prevDimsRef.current = { cols: patch.cols, rows: patch.rows };
                   pushToUndo(stateRef.current.gridData);
                   setState((prev) => applyImportedPatternToState(prev, patch));
                   setCurrScreen('editor');
@@ -799,6 +845,7 @@ export default function App() {
                     }
                   }
 
+                  prevDimsRef.current = { cols: config.cols, rows: config.rows };
                   setState(s => ({
                     ...s,
                     projectName: config.name || s.projectName,
@@ -808,6 +855,8 @@ export default function App() {
                     rows: config.rows,
                     gridData: initialData,
                     sourceImage: null,
+                    rowOffsets: undefined,
+                    highlightedColor: null,
                     simulationGeometry: config.simulationGeometry || s.simulationGeometry,
                     targetFormLabel: config.targetFormLabel || config.name,
                     closureInstructions: config.closureInstructions
@@ -830,16 +879,26 @@ export default function App() {
                 activeStatusId={activeLibraryPatternId}
                 hasUnsavedEdits={!state.sourceImage && countPaintedBeads(state.gridData) > 0}
                 onLoadPattern={(pat) => {
-                  const generatedGrid = pat.generateGrid(pat.cols, pat.rows, state.palette);
+                  const mergedPalette = Array.from(
+                    new Set([...pat.featuredColors, ...state.palette])
+                  ).slice(0, 64);
+                  const generatedGrid = pat.generateGrid(pat.cols, pat.rows, mergedPalette);
                   setActiveLibraryPatternId(pat.id);
+                  prevDimsRef.current = { cols: pat.cols, rows: pat.rows };
                   setState(s => ({
                     ...s,
+                    projectName: pat.name,
                     style: pat.style,
                     material: pat.beadMaterial,
                     cols: pat.cols,
                     rows: pat.rows,
                     gridData: generatedGrid,
+                    palette: mergedPalette,
                     sourceImage: null,
+                    rowOffsets: undefined,
+                    highlightedColor: null,
+                    targetFormLabel: pat.name,
+                    closureInstructions: undefined,
                     activeColor: pat.featuredColors[0] || s.activeColor
                   }));
                   setCurrScreen('editor');
@@ -886,7 +945,10 @@ export default function App() {
         showToast={showToast}
         onRestoreState={(restored) => {
           skipImageReprocessOnceRef.current = true;
-          setState((s) => ({ ...s, ...restored }));
+          if (typeof restored.cols === 'number' && typeof restored.rows === 'number') {
+            prevDimsRef.current = { cols: restored.cols, rows: restored.rows };
+          }
+          setState((s) => ({ ...s, ...restored, highlightedColor: null }));
         }}
         onProjectsRestored={() => {
           void listProjectsFromDb().then(setSavedProjects);

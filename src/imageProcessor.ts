@@ -348,7 +348,9 @@ export function processImageToGrid(
       // Fallback for older browsers
     }
 
-    const imgRatio = img.width / img.height;
+    const naturalW = img.naturalWidth || img.width || 1;
+    const naturalH = img.naturalHeight || img.height || 1;
+    const imgRatio = naturalW / naturalH;
     const cnvRatio = canvas.width / canvas.height;
 
     let drawWidth = canvas.width;

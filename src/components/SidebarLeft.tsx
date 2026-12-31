@@ -1189,6 +1189,9 @@ export const SidebarLeft: React.FC<SidebarLeftProps> = ({ state, setState, pushT
                         setState(s => ({ ...s, sourceImage: imgSrc }));
                       }
                     };
+                    reader.onerror = () => {
+                      // Ignore unreadable local image without crashing
+                    };
                     reader.readAsDataURL(file);
                   }
                   e.target.value = '';

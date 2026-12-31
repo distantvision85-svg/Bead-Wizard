@@ -2,6 +2,15 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [2.0.3] - 2026-12-31
+### Fixed
+- **IndexedDB Hydration & Resize Safety (`src/App.tsx`)**: Gated image reprocessing and auto-save behind an `isHydrated` flag so initial mount image processing can never overwrite restored hand-painted drafts, and synced `prevDimsRef` on hydration, project load, import, create, and backup restore so post-load resizes never scramble bead layouts.
+- **Pure Undo/Redo Stack Updates (`src/App.tsx`)**: Moved `undoStack`/`redoStack` transitions out of nested React state updaters to prevent StrictMode or concurrent double-pushes.
+- **Android Back Navigation for Editor Drawers (`src/App.tsx`)**: Closed open mobile Left/Right Editor drawers on hardware Back before returning to the Dashboard.
+- **Project Switch & Pattern Import Hygiene (`src/App.tsx`, `src/utils/patternImport.ts`)**: Cleared stale `rowOffsets`, `highlightedColor`, `targetFormLabel`, and `closureInstructions` on new/loaded/imported projects, merged `PatternLibrary` featured colors into the active palette, and validated imported `style` and `rowOffsets` bounds.
+- **3D Preview Robustness & Parity (`src/components/Simulation3D.tsx`)**: Guarded touch handlers against empty `touches` lists, applied `simulateColorVision` in 3D mode, skipped empty ghost beads in Freeform Mode, and removed unused `setCameraDistance` state.
+- **Image Processor, FileReader & Repo Hygiene (`src/imageProcessor.ts`, `Dashboard.tsx`, `PreferencesModal.tsx`, `SidebarLeft.tsx`, `tsconfig.tsbuildinfo`)**: Guarded zero-dimension SVG ratios, added `FileReader.onerror` handlers, and untracked `tsconfig.tsbuildinfo`.
+
 ## [2.0.2] - 2026-12-31
 ### Fixed
 - **Editor Toolbar & Palette Strip (`src/components/CanvasArea.tsx`)**: Removed the misplaced duplicate palette strip from the top toolbar and wired the existing bottom scrollable palette bar to `simulateColorVision` so swatches match active color-vision simulation modes.

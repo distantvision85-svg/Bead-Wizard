@@ -77,12 +77,62 @@ export function parseBeadWizardPatternJson(rawText: string): PatternImportResult
         ? (source.material as BeadMaterial)
         : undefined;
 
-    const style = typeof source.style === 'string' ? (source.style as BeadingStyle) : undefined;
+    const VALID_STYLES = new Set<BeadingStyle>([
+      'Peyote Stitch (Flat)',
+      'Peyote Stitch (Odd-Count Flat)',
+      'Peyote Stitch (Two-Drop)',
+      'Tubular Peyote (Even-Count)',
+      'Tubular Peyote (Odd Spiral)',
+      'Circular Peyote',
+      'Cellini Spiral',
+      'Brick Stitch',
+      'Tubular Brick Stitch',
+      'Shaped Brick Stitch',
+      'Herringbone',
+      'Tubular Herringbone',
+      'Twisted Herringbone',
+      'Right-Angle Weave (RAW)',
+      'Cubic RAW (CRAW)',
+      'Prismatic RAW (PRAW)',
+      'Square Stitch',
+      'Ladder Stitch',
+      'Loom Weaving',
+      'No-Warp-Ends Loom (Mirrix)',
+      'Netting (Flat & Tubular)',
+      'Huichol Netting',
+      'Spiral Rope',
+      'Russian Spiral',
+      'Dutch Spiral',
+      'St. Petersburg Chain',
+      'Daisy Chain',
+      'Bead Crochet',
+      'Crochet Tube (6-around)',
+      'Tubular Crochet (Cobra Stitch)',
+      'Bead Crochet (Single Crochet Flat/Tube)',
+      'Kumihimo (8/16-Warp)',
+      'Bead Embroidery & Peyote Bezel',
+      'Stringing & Wirework',
+    ]);
 
-    const rowOffsets =
-      source.rowOffsets && typeof source.rowOffsets === 'object' && !Array.isArray(source.rowOffsets)
-        ? (source.rowOffsets as Record<number, number>)
+    const style =
+      typeof source.style === 'string' && VALID_STYLES.has(source.style as BeadingStyle)
+        ? (source.style as BeadingStyle)
         : undefined;
+
+    let rowOffsets: Record<number, number> | undefined;
+    if (source.rowOffsets && typeof source.rowOffsets === 'object' && !Array.isArray(source.rowOffsets)) {
+      const sanitized: Record<number, number> = {};
+      for (const [k, v] of Object.entries(source.rowOffsets as Record<string, unknown>)) {
+        const rowNum = Number(k);
+        const offsetNum = Number(v);
+        if (Number.isInteger(rowNum) && rowNum >= 0 && rowNum < rows && Number.isFinite(offsetNum)) {
+          sanitized[rowNum] = Math.max(-cols, Math.min(cols, offsetNum));
+        }
+      }
+      if (Object.keys(sanitized).length > 0) {
+        rowOffsets = sanitized;
+      }
+    }
 
     return {
       ok: true,
@@ -119,8 +169,9 @@ export function applyImportedPatternToState(prev: AppState, patch: ImportedPatte
     style: patch.style || prev.style,
     material: patch.material || prev.material,
     rowOffsets: patch.rowOffsets,
-    targetFormLabel: patch.targetFormLabel || prev.targetFormLabel,
+    highlightedColor: null,
+    targetFormLabel: patch.targetFormLabel,
     closureInstructions: patch.closureInstructions,
-    projectName: patch.projectName || patch.targetFormLabel || prev.projectName,
+    projectName: patch.projectName || patch.targetFormLabel || `Imported Pattern (${patch.cols}×${patch.rows})`,
   };
 }
