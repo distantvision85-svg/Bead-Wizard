@@ -35,7 +35,7 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
   const [catalog, setCatalog] = useState<CatalogBead[]>([]);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const touchStartXRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -403,14 +403,18 @@ export const MakeMode: React.FC<MakeModeProps> = ({ state, onExit }) => {
       {activeRow ? (
         <div
           onTouchStart={(e) => {
-            touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            const t = e.touches[0];
+            touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
           }}
           onTouchEnd={(e) => {
-            if (touchStartXRef.current === null) return;
-            const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-            const dx = endX - touchStartXRef.current;
-            touchStartXRef.current = null;
-            if (Math.abs(dx) >= 48) {
+            const start = touchStartRef.current;
+            touchStartRef.current = null;
+            if (!start) return;
+            const t = e.changedTouches[0];
+            if (!t) return;
+            const dx = t.clientX - start.x;
+            const dy = t.clientY - start.y;
+            if (Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.5) {
               if (dx < 0) actionsRef.current.stepForward();
               else actionsRef.current.stepBackward();
             }

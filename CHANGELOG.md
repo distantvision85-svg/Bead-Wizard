@@ -2,6 +2,15 @@
 
 All notable changes to **Bead-Wizard** are documented in this file.
 
+## [2.0.2] - 2026-12-31
+### Fixed
+- **Editor Toolbar & Palette Strip (`src/components/CanvasArea.tsx`)**: Removed the misplaced duplicate palette strip from the top toolbar and wired the existing bottom scrollable palette bar to `simulateColorVision` so swatches match active color-vision simulation modes.
+- **Native Share Cancel & Export Error Handling (`src/utils/nativeBridge.ts`, `src/components/PatternPrintView.tsx`)**: Handled Capacitor Android Share-sheet dismissal (`Share canceled` / `AbortError`) gracefully without throwing false backup errors, and added `try/catch` error feedback across PDF, SVG, PNG, and Project JSON exports.
+- **Color-Vision Bead Symbol Contrast (`src/components/CanvasArea.tsx`, `src/components/FastGridCanvas.tsx`)**: Computed bead symbol contrast against the simulated display color rather than the raw hex value so symbols remain legible in Protanopia, Deuteranopia, and Tritanopia modes.
+- **Bench Make Mode Swipe Threshold (`src/components/MakeMode.tsx`)**: Tracked both horizontal and vertical touch deltas (`|dx| >= 52px` and `|dx| > 1.5 * |dy|`) so vertical scrolling no longer triggers accidental step skips.
+- **Offline PDF Legend & SVG Rasterization (`src/utils/pdfExporter.ts`)**: Expanded 3-digit hex colors (`#rgb`) in the PDF SKU legend and preferred `naturalWidth`/`naturalHeight` when rasterizing SVG charts.
+- **Version Fallbacks & Cleanup (`src/components/Dashboard.tsx`, `src/components/PreferencesModal.tsx`, `src/components/SidebarRight.tsx`)**: Updated fallback version strings to `2.0.2` and removed a stale BOM comment.
+
 ## [2.0.1] - 2026-12-29
 ### Fixed
 - **GitHub Pages Deployment Reliability (`.github/workflows/deploy.yml`)**: Split `Build and Deploy to GitHub Pages` into separate `build` and `deploy` (`needs: build`) jobs with `cancel-in-progress: false` to avoid the same-job artifact metadata race in `actions/deploy-pages@v4`.

@@ -27,6 +27,24 @@ export interface SaveOrShareOptions {
 }
 
 /**
+ * Returns true when an error represents the user dismissing the native Share sheet
+ * rather than an actual file-write or export failure.
+ */
+export function isShareCancelError(err: unknown): boolean {
+  if (!err) return false;
+  if (typeof err === 'string') {
+    return /cancel|abort/i.test(err);
+  }
+  if (typeof err === 'object') {
+    const maybeErr = err as { name?: unknown; message?: unknown };
+    const name = typeof maybeErr.name === 'string' ? maybeErr.name : '';
+    const message = typeof maybeErr.message === 'string' ? maybeErr.message : '';
+    return name === 'AbortError' || /share\s+cancel|user\s+cancel|cancel(?:l)?ed|abort/i.test(message);
+  }
+  return false;
+}
+
+/**
  * Save or share an exported file (SVG, PNG, JSON backup).
  * - On native Android (Capacitor): writes to Cache and invokes the Android Share/Save sheet.
  * - On Web / PWA: triggers a Blob download via URL.createObjectURL.
@@ -41,11 +59,18 @@ export async function saveOrShareFile(opts: SaveOrShareOptions): Promise<void> {
       directory: Directory.Cache,
       encoding: isBase64 ? undefined : Encoding.UTF8,
     });
-    await Share.share({
-      title: filename,
-      url: written.uri,
-      dialogTitle: `Save or Share ${filename}`,
-    });
+    try {
+      await Share.share({
+        title: filename,
+        url: written.uri,
+        dialogTitle: `Save or Share ${filename}`,
+      });
+    } catch (err) {
+      if (isShareCancelError(err)) {
+        return;
+      }
+      throw err;
+    }
     return;
   }
 

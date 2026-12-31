@@ -17,6 +17,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
   const [showBuilder, setShowBuilder] = useState(true);
   const [paperSize, setPaperSize] = useState<'letter' | 'a4'>('letter');
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [svgBg, setSvgBg] = useState<'light' | 'dark' | 'transparent'>('light');
   const [includeHeader, setIncludeHeader] = useState(true);
   const [includeChart, setIncludeChart] = useState(true);
@@ -93,6 +94,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
   }, [wordChart.legend, catalog, state.material, stash]);
 
   const handleDownloadSvg = (panelIdx?: number) => {
+    setExportError(null);
     const target = panelIdx !== undefined ? panelSvgs[panelIdx] : null;
     const svg = target
       ? target.svg
@@ -107,10 +109,13 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
       filename: `bead-wizard-${state.cols}x${state.rows}${suffix}.svg`,
       content: svg,
       mimeType: 'image/svg+xml;charset=utf-8',
+    }).catch((err) => {
+      setExportError(err instanceof Error ? err.message : 'Could not export SVG.');
     });
   };
 
   const handleDownloadPng = () => {
+    setExportError(null);
     const svg = exportPatternToSvg(state.gridData, state.cols, state.rows, state.style, state.material, {
       background: svgBg,
       showCenterCrosshairs: showCrosshairs,
@@ -123,8 +128,8 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
     const url = URL.createObjectURL(svgBlob);
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(400, img.width * scale);
-      canvas.height = Math.max(300, img.height * scale);
+      canvas.width = Math.max(400, (img.naturalWidth || img.width) * scale);
+      canvas.height = Math.max(300, (img.naturalHeight || img.height) * scale);
       const ctx = canvas.getContext('2d');
       if (ctx) {
         if (svgBg !== 'transparent') {
@@ -139,15 +144,21 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
           content: base64,
           mimeType: 'image/png',
           isBase64: true,
+        }).catch((err) => {
+          setExportError(err instanceof Error ? err.message : 'Could not export PNG.');
         });
       }
       URL.revokeObjectURL(url);
     };
-    img.onerror = () => URL.revokeObjectURL(url);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setExportError('Could not render chart image for PNG export.');
+    };
     img.src = url;
   };
 
   const handleExportJson = () => {
+    setExportError(null);
     const payload = {
       schema: 'bead-wizard-project-v1.5',
       exportedAt: new Date().toISOString(),
@@ -166,6 +177,8 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
       filename: `bead-wizard-${state.cols}x${state.rows}.beadwizard.json`,
       content: JSON.stringify(payload, null, 2),
       mimeType: 'application/json',
+    }).catch((err) => {
+      setExportError(err instanceof Error ? err.message : 'Could not export project JSON.');
     });
   };
 
@@ -214,6 +227,7 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
               type="button"
               disabled={exportingPdf}
               onClick={async () => {
+                setExportError(null);
                 setExportingPdf(true);
                 try {
                   await exportPatternToPdf({
@@ -234,6 +248,8 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
                     })),
                     wordChart,
                   });
+                } catch (err) {
+                  setExportError(err instanceof Error ? err.message : 'Could not generate PDF.');
                 } finally {
                   setExportingPdf(false);
                 }
@@ -261,6 +277,20 @@ export const PatternPrintView: React.FC<{ state: AppState; onClose: () => void }
             </button>
           </div>
         </div>
+
+        {exportError && (
+          <div className="print:hidden mb-4 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between gap-2">
+            <span>{exportError}</span>
+            <button
+              type="button"
+              onClick={() => setExportError(null)}
+              className="text-rose-500 hover:text-rose-700 font-bold cursor-pointer"
+              aria-label="Dismiss export error"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         {/* Modular Sellable PDF Layout Customizer */}
         {showBuilder && (

@@ -410,7 +410,7 @@ export const SidebarRight: React.FC<SidebarRightProps> = ({
         </div>
       </div>
 
-      {/* Interactive BOM: Find/Highlight Bead + Stash-vs-BOM Shortfall */}
+      {/* Artisan Suggestion Tip */}
       {state.showArtisanTooltips !== false && (
         <div className="glass-panel p-3.5 flex flex-col justify-center items-center text-center">
           <div className="text-[11px] text-slate-400 mb-1.5 uppercase tracking-wide font-semibold flex items-center gap-1">

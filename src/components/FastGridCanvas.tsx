@@ -162,7 +162,7 @@ export const FastGridCanvas: React.FC<FastGridCanvasProps> = ({
             ? colorFinishBadges?.get(color) || ''
             : '';
           if (sym) {
-            ctx.fillStyle = getContrastTextColor(color);
+            ctx.fillStyle = getContrastTextColor(displayColor);
             ctx.font = `bold ${Math.max(7, Math.min(11, Math.floor(beadWidth * 0.45)))}px monospace`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';

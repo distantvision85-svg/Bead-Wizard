@@ -32,8 +32,10 @@ function renderSvgToPngDataUrl(svg: string, scale = 2): Promise<{ dataUrl: strin
     const url = URL.createObjectURL(blob);
     img.onload = () => {
       try {
-        const w = Math.max(400, Math.min(2400, img.width * scale));
-        const h = Math.max(300, Math.min(2400, img.height * scale));
+        const naturalW = img.naturalWidth || img.width || 600;
+        const naturalH = img.naturalHeight || img.height || 400;
+        const w = Math.max(400, Math.min(2400, naturalW * scale));
+        const h = Math.max(300, Math.min(2400, naturalH * scale));
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
@@ -58,8 +60,11 @@ function renderSvgToPngDataUrl(svg: string, scale = 2): Promise<{ dataUrl: strin
 }
 
 function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '');
-  if (h.length === 6) {
+  let h = hex.trim().replace('#', '');
+  if (h.length === 3) {
+    h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  }
+  if (h.length === 6 && /^[0-9a-fA-F]{6}$/.test(h)) {
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
   }
   return [120, 120, 120];

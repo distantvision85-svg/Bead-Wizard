@@ -821,35 +821,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
         </div>
 
         {/* Viewport Zoom & HUD controls (2D mode only) */}
-              {/* Inline One-Thumb Quick-Palette Swatch Strip (2D Mode) */}
-      {viewMode !== '3d' && (
-        <div className="mt-1.5 px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/10 flex items-center gap-2 overflow-x-auto hide-scrollbar shrink-0">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0">Palette</span>
-          <div className="flex items-center gap-1.5">
-            {state.palette.map((hex) => {
-              const active = state.activeColor.toLowerCase() === hex.toLowerCase();
-              const displayHex = simulateColorVision(hex, state.colorblindMode);
-              return (
-                <button
-                  key={hex}
-                  type="button"
-                  onClick={() => setState((prev) => ({ ...prev, activeColor: hex }))}
-                  aria-label={`Select bead color ${hex}`}
-                  title={hex}
-                  className={`w-7 h-7 rounded-full shrink-0 transition-transform cursor-pointer border-2 ${
-                    active
-                      ? 'border-white scale-110 shadow-[0_0_10px_rgba(45,212,191,0.7)]'
-                      : 'border-white/25 hover:scale-105'
-                  }`}
-                  style={{ backgroundColor: displayHex }}
-                />
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {viewMode !== '3d' && (
+        {viewMode !== '3d' && (
         <div className="flex items-center gap-1 bg-white/5 p-0.5 rounded-lg border border-white/10 shrink-0">
           <button
             onClick={() => setGridZoom(prev => Math.max(0.4, parseFloat((prev - 0.1).toFixed(1))))}
@@ -1281,7 +1253,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                         className="font-mono font-extrabold leading-none pointer-events-none select-none"
                         style={{
                           fontSize: `${Math.max(7, Math.min(11, Math.floor(beadWidth * 0.45)))}px`,
-                          color: getContrastTextColor(color),
+                          color: getContrastTextColor(currentBeadBg),
                         }}
                       >
                         {badgeText}
@@ -1399,7 +1371,7 @@ export const CanvasArea: React.FC<CanvasAreaProps> = ({
                       className={`w-7 h-7 rounded-md border-2 cursor-pointer transition-transform block ${
                         isSelected ? 'border-teal-300 scale-110 shadow-md shadow-teal-500/20' : 'border-transparent hover:scale-105'
                       }`}
-                      style={{ background: color }}
+                      style={{ background: simulateColorVision(color, state.colorblindMode) }}
                       title={tip}
                     />
                     {state.palette.length > 2 && (
